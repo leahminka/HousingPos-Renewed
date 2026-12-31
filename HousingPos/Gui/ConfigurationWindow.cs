@@ -397,6 +397,10 @@ namespace HousingPos.Gui
                     }
                 }
             }
+            ImGui.SameLine(ImGui.GetColumnWidth() - 260);
+            if (ImGui.Button("Create List")) ImGui.OpenPopup("##HousingPosMaterialList");
+            ImGui.SameLine();
+            if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
             ImGui.SameLine(ImGui.GetColumnWidth() - 80);
             if (ImGui.Button(_localizer.Localize(Config.Grouping ? "Grouping" : "Group"))) 
             {
@@ -426,10 +430,7 @@ namespace HousingPos.Gui
                 }
                 Config.Save();
             }
-            ImGui.NewLine();
-            if (ImGui.Button("Create List")) ImGui.OpenPopup("##HousingPosMaterialList");
-            ImGui.SameLine();
-            if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
+
         }
         private void DrawMaterialListPopup()
         {
