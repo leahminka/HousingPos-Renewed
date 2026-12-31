@@ -63,7 +63,7 @@ Preview depends on a client-side game hook and may be unavailable if the require
 
 ## Cloud layouts
 
-Use **Cloud Upload** to share the current layout and **Cloud Download** to browse layouts from the configured HousingPos-compatible service. The import window supports name search, tag search, category filtering, and sorting.
+Use **Cloud Upload** to share the current layout and **Cloud Download** to browse layouts from the configured HousingPos-compatible service. The import window supports combined name and tag searches, one of four fixed category filters, and compact sorting controls.
 
 The **Apartment**, **Small**, **Medium**, and **Large** category filters match those exact category labels in a layout's cloud tags. Other tags remain available through tag search and do not become additional categories.
 
