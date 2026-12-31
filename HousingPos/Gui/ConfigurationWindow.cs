@@ -96,14 +96,14 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Checkbox("##hideTooltipsOnOff", ref Config.ShowTooltips)) Config.Save();
             ImGui.SameLine();
-            if (ImGui.BeginCombo("##ArtisanDependency", "Artisan", ImGuiComboFlags.HeightSmall))
+            if (ImGui.BeginCombo("##HousingPosDependencies", "Dependencies", ImGuiComboFlags.HeightSmall))
             {
                 if (ImGui.Selectable("Artisan"))
                     Util.OpenLink("https://github.com/PunishXIV/Artisan");
-                if (ImGui.Selectable("MakePlace"))
-                    Util.OpenLink("https://github.com/jawslouis/MakePlacePlugin");
                 if (ImGui.Selectable("DisPlace"))
                     Util.OpenLink("https://github.com/Drakansoul/DisPlace");
+                if (ImGui.Selectable("ReMakePlace"))
+                    Util.OpenLink("https://github.com/ReMakePlace/plugin");
                 ImGui.EndCombo();
             }
 
