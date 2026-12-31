@@ -14,5 +14,5 @@ using System.Runtime.Versioning;
 [assembly: SupportedOSPlatform("windows7.0")]
 [assembly: ComVisible(false)]
 [assembly: Guid("479adea9-780a-4a8e-98a1-82c0399176e4")]
-[assembly: AssemblyVersion("1.5.17.0")]
-[assembly: AssemblyFileVersion("1.5.17.0")]
+[assembly: AssemblyVersion("1.5.18.0")]
+[assembly: AssemblyFileVersion("1.5.18.0")]
