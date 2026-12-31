@@ -29,6 +29,7 @@ namespace HousingPos
         public List<bool> TagsSelectList = new List<bool>();
         public string Uploader = "";
         public int LocationId = 0;
+        public string MakePlaceHouseSize = string.Empty;
         public List<HousingItem> UploadItems = new List<HousingItem>();
         public bool Anonymous = true;
         public List<CloudMap> CloudMap = new List<CloudMap>();
