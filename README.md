@@ -43,7 +43,7 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Basic usage
 
-Open HousingPos Renewed with `/xhouse` while inside a house where you have decorating permission.
+Open HousingPos Renewed with `/hous` while inside a house where you have decorating permission.
 
 ## Preview
 
