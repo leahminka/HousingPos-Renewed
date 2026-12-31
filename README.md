@@ -79,3 +79,5 @@ HousingPos Renewed is a community-maintained continuation of the original Housin
 
 
 <!-- [release] Publish HousingPos Renewed v1.5.2 audit fixes -->
+
+<!-- [release] Publish HousingPos Renewed v1.5.3 -->
