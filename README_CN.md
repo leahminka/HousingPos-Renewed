@@ -1,53 +1,50 @@
-# HousingPos
-[![EN doc](https://img.shields.io/badge/doc-EN-brightgreen)](https://github.com/Bluefissure/HousingPos/blob/master/README.md)
+# HousingPos Renewed — English documentation
 
-HousingPos 是一个可读取并保存FF14房屋家具位置预设的Dalamud插件。 
-它可以保存当前的房屋家具放置预设并在之后应用他们。
+This document is an English translation of the former Chinese README, retained so users who relied on that document can still find its installation and usage notes.
 
-![quicker_27a98420-c717-4735-b3d6-5c331655c59d.png](https://i.loli.net/2021/01/18/GS6HkexFmKjJn5v.png)
+HousingPos Renewed is a Dalamud plugin that reads and saves Final Fantasy XIV housing furniture position presets. It can save the current furniture arrangement and apply a saved preset later.
 
-## 安装
+## Installation
 
-请转到[这个页面](https://github.com/Bluefissure/DalamudPlugins/tree/Bluefissure).
+Use a Dalamud plugin repository that distributes a correctly packaged build of HousingPos Renewed. The source-code repository itself is not an installable Dalamud plugin repository.
 
-在游戏中使用 `/xhouse` 命令来打开配置面板。
+In game, enter `/xhouse` to open the configuration window.
 
-## 指示
+## Instructions
 
-请在进入房间前清空家具列表。在打开 `布置家具` 页面后，家具列表将会自动完成读取。
+Clear the furniture list before entering the room when you want to capture a fresh arrangement. After opening the **Housing-Indoor Furnishings** page, the plugin reads the furniture list automatically.
 
-BDTH: 启用BDTH后，本插件将与 [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin) 整合。点击设置按钮将会自动调用BDTH的放置命令。 
+**Preview:** Enable **Preview**, leave the house, and enter it again to apply the selected decoration plan locally. To disable preview, leave the house before switching it off. The preview is client-side and does not permanently place furniture on the server.
 
-### 全屋导入/导出
+**BDTH:** When enabled, HousingPos integrates with [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin). The placement control can invoke BDTH's placement command.
 
-复制：将家具列表复制到剪贴板。同时会获得提示：将？个物品复制到了剪贴板。仅用于采购家具，保存预设请使用导入/导出。  
+## Importing and exporting a whole house
 
-导出：将家具位置预设导出到剪贴板。提示：将？个物品导出到了剪贴板。  
+- **Copy:** Copies the furniture list to the clipboard. This is useful for shopping and inventory planning; use Import and Export to save position presets.
+- **Export:** Exports the furniture position preset to the clipboard.
+- **Import:** Imports a furniture position preset from the clipboard.
 
-导入：将家具位置预设从剪贴板导入到插件。提示：从剪贴板导入了？个物品。   
+## Creating and exporting furniture groups
 
-### 创建/导出家具组合
+- Click **Group** to enter group-selection mode and add furniture to the group. The first item is the base item; the other items are stored using coordinates relative to it.
+- When selection is complete, toggle group mode off. The selected furniture is attached to the base item's data, and the group can then be exported using **Single Export**.
+- Enable **Single Export** to export an individual furniture item or a group separately.
+- To reposition a group, change the base furniture's X/Y/Z/rotation values (the coordinate convention used by BDTH). The remaining furniture positions are recalculated relative to the base item.
 
-分组：
-- 点击 `分组` 按钮后进入分组模式，可添加家具到分组内，其中第一个家具会被当作基准，其余的通过相对坐标计算。
-- 选择完成后再点击一下`分组中`按钮即可退出分组模式，刚刚分组的家具会被附加进第一个家具的数据中，此时使用单独导出即可将该家具组合导出。
-- 勾选 `单独导出` 可以单独导出某个家具或分组。
-- 应用分组是需要在XYZR处手动更改基准家具的坐标（和BDTH坐标保持一致），然后组内其余家具便会自动计算更新后的坐标。
+## On-screen drawing
 
-### 屏幕绘制
+Enable **Draw on screen** to display furniture markers. You can set a drawing distance; zero means unlimited distance.
 
-屏幕绘制：在屏幕上绘制家具。 
+## Cloud upload and download
 
-### 通过云服务导出与导入
+Cloud Upload and Cloud Download work similarly to whole-house Export and Import. The server address can be changed in the cloud interface. You can host a compatible service using [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos).
 
-云导出/云导入：
-- 类似于全屋导出/导入,可在点击后出现的界面中更改上传地址（需建立 [后端](https://github.com/lclichen/BackendForHousingPos)）。
-- 推荐使用 [IMEPlugin](https://github.com/Bluefissure/IMEPlugin) 进行中文输入。
-- 可选输入内容：位置（对全屋风格选择或许有用）、房屋类型（可用于区分房屋大小）、标签（可 `自订标签` ）、署名（可选 `匿名`）。
+The original documentation recommended IMEPlugin for Chinese text input. The renewed interface is English-only, so that recommendation is no longer required for the plugin UI.
 
+Optional cloud metadata may include a location, house type, tags (including custom tags), and uploader name. Anonymous upload is available.
 
-## 常见问题
+## FAQ
 
-- 我可以使用本工具获取别人的家具预设吗?
+**Can this plugin retrieve another player's furniture preset?**
 
-  不可以，你只能读取你 **具有装修权限** 的房屋中的家具。
+No. The plugin can only read the furnishing list of a house where your character has decorating permission.
