@@ -212,6 +212,12 @@ namespace HousingPos
             // the housing-load signature.
             Condition.ConditionChange += OnConditionChange;
 
+            // Preserve the user's requested setting separately from the runtime-active state.
+            // A failed hook must never leave Previewing true, since other housing safeguards
+            // rely on Previewing to mean that the detour is actually operational.
+            Config.PreviewRequested |= Config.Previewing;
+            Config.Previewing = false;
+
             var previewHookStage = "signature scan";
             const string housingLoadSignature =
                 "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA";
@@ -245,7 +251,9 @@ namespace HousingPos
 
                 PreviewHookAvailable = true;
                 PreviewHookStatus = "Housing preview hook installed.";
-                PluginLog.Info($"HousingPos Renewed: Preview hook initialized successfully at 0x{LoadHousingFunc.ToInt64():X}; enabled={LoadHousingFuncHook.IsEnabled}.");
+                Config.Previewing = Config.PreviewRequested;
+                Config.Save();
+                PluginLog.Info($"HousingPos Renewed: Preview hook initialized successfully at 0x{LoadHousingFunc.ToInt64():X}; enabled={LoadHousingFuncHook.IsEnabled}; previewRequested={Config.PreviewRequested}.");
             }
             catch (Exception ex)
             {
