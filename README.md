@@ -36,7 +36,7 @@ Version 1.5.8 adds a compact Dependencies dropdown linking to Artisan, DisPlace,
 - Read the furniture list from a house where your character has decorating permission.
 - Copy furniture lists for shopping and planning.
 - Export and import complete furniture position presets.
-- Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**.
+- Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**. This is a file-format compatibility feature, not a dependency on the defunct MakePlace plugin.
 - Create a native material shopping list with consolidated furniture requirements, recipe expansion, and inventory counts.
 - Send crafting recipes to Artisan through its optional IPC integration.
 - Save and restore furniture positions.
