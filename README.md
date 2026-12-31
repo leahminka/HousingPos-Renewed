@@ -29,7 +29,7 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Latest maintenance update
 
-Version 1.5.3 classifies Private Chambers as Small and adds MakePlace-compatible `.json` file export through the existing Export button dropdown.
+Version 1.5.4 adds a native housing-material shopping list, inventory counts, and optional Artisan and GatherBuddy Reborn integrations. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
 
 ## Features
 
@@ -37,6 +37,8 @@ Version 1.5.3 classifies Private Chambers as Small and adds MakePlace-compatible
 - Copy furniture lists for shopping and planning.
 - Export and import complete furniture position presets.
 - Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**.
+- Create a native material shopping list with consolidated furniture requirements, recipe expansion, and inventory counts.
+- Send crafting recipes to Artisan and recognized gathering materials to GatherBuddy Reborn through optional IPC integrations.
 - Save and restore furniture positions.
 - Organize furniture into groups and maintain child-item positions relative to a group's base item.
 - Draw furniture markers on screen and adjust furniture coordinates.
