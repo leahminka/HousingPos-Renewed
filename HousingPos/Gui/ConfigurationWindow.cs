@@ -505,8 +505,8 @@ namespace HousingPos.Gui
                 }
 
                 var addMaterials = HousingPos.Interface.GetIpcSubscriber<string, Dictionary<uint, int>, bool, int>("GatherBuddyReborn.Crafting.AddMaterialsToList");
-                var count = addMaterials.InvokeFunc("HousingPos - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"), result.GatheringMaterials, true);
-                materialListStatus = $"GatherBuddy Reborn accepted the list request ({count} gatherable entries). Check its list before starting gathering.";
+                var count = addMaterials.InvokeFunc("HousingPos - Current Layout", result.GatheringMaterials, true);
+                materialListStatus = $"Created or refreshed the disabled GatherBuddy Reborn list ({count} gatherable entries). Enable it in GBR before starting gathering.";
                 Plugin.Log(materialListStatus);
             }
             catch (Exception ex)
