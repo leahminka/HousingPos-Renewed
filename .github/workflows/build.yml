@@ -26,4 +26,11 @@ jobs:
           Expand-Archive -Path "dalamud.zip" -DestinationPath $dalamudDir -Force
           Remove-Item "dalamud.zip"
       - name: Restore and build
-        run: dotnet build HousingPos.sln --configuration Release
+        run: dotnet build HousingPos.sln --configuration Release -p:Platform=x64
+      - name: Upload packaged plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: HousingPos-Renewed
+          path: HousingPos/bin/x64/Release/HousingPos/*
+          if-no-files-found: error
+          retention-days: 7
