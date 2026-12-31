@@ -71,3 +71,6 @@ HousingPos Renewed is a Dalamud plugin targeting API level 15. It requires a com
 - **Cloud backend project:** [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos)
 
 HousingPos Renewed is a community-maintained continuation of the original HousingPos project.
+
+
+<!-- [release] Publish HousingPos Renewed v1.5.1 category and command fixes -->
