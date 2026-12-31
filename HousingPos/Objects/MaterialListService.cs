@@ -21,6 +21,10 @@ public sealed class MaterialListEntry
 public sealed class MaterialListResult
 {
     public List<MaterialListEntry> Entries { get; } = new();
+    // Counts only the furniture explicitly present in the saved layout, not
+    // the ingredients recursively expanded for crafting/gathering guidance.
+    public int TotalItems { get; set; }
+    public int RemainingItems { get; set; }
     public List<uint> AmbiguousRecipeItemIds { get; } = new();
     public uint[] RecipeIds { get; set; } = Array.Empty<uint>();
     public int[] CraftCounts { get; set; } = Array.Empty<int>();
@@ -57,6 +61,16 @@ public static class MaterialListService
             }
         }
 
+        // The headline counters track requested furniture pieces only. Recipe
+        // ingredients are expanded below for the detail table, but must not
+        // inflate the number of items the user still needs to obtain.
+        result.TotalItems = rootRequirements.Values.Sum();
+        result.RemainingItems = rootRequirements.Sum(pair =>
+            Math.Max(0, pair.Value - inventory.GetValueOrDefault(pair.Key)));
+
+        // Resolve against a separate inventory copy because recursive ingredient
+        // expansion consumes inventory for crafting calculations, not list progress.
+        var materialInventory = new Dictionary<uint, int>(inventory);
         foreach (var pair in rootRequirements.OrderBy(x => x.Key))
             Resolve(pair.Key, pair.Value, 0);
 
@@ -75,9 +89,9 @@ public static class MaterialListService
         {
             if (itemId == 0 || required <= 0) return;
 
-            int available = inventory.GetValueOrDefault(itemId);
+            int available = materialInventory.GetValueOrDefault(itemId);
             int owned = Math.Min(available, required);
-            inventory[itemId] = Math.Max(0, available - owned);
+            materialInventory[itemId] = Math.Max(0, available - owned);
             int remaining = required - owned;
 
             if (!mutableEntries.TryGetValue(itemId, out var entry))
