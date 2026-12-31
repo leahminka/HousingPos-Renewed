@@ -54,7 +54,7 @@ namespace HousingPos.Gui
             if (ImGui.BeginChild("##SettingsRegion"))
             {
                 DrawGeneralSettings();
-                    if (ImGui.BeginChild("##ItemListRegion"))
+                if (ImGui.BeginChild("##ItemListRegion"))
                 {
                     DrawItemList();
                     ImGui.EndChild();
