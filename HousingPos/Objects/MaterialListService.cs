@@ -104,6 +104,15 @@ public static class MaterialListService
 
             if (remaining <= 0) return;
 
+            if (ambiguousRecipeOutputIds.Contains(itemId))
+            {
+                // Do not silently pick one of several valid recipes. Keep the
+                // requirement visible for manual recipe selection in Artisan,
+                // but never feed an arbitrary expansion to GatherBuddy Reborn.
+                entry.Source = "Crafted (choose recipe in Artisan)";
+                return;
+            }
+
             if (recipeSheet.TryGetValue(itemId, out var recipe))
             {
                 // Never misclassify a craftable intermediate as a gathering
