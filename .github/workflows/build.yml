@@ -34,15 +34,9 @@ jobs:
       - name: Assemble plugin package
         shell: pwsh
         run: |
-          $output = "HousingPos/bin/Release"
-          if (-not (Test-Path "$output/HousingPos.dll")) { throw "HousingPos.dll was not produced." }
-          if (-not (Test-Path "$output/HousingPos.json")) {
-            $manifest = Get-Content "HousingPos/HousingPos.json" -Raw | ConvertFrom-Json
-            $manifest | Add-Member -NotePropertyName AssemblyVersion -NotePropertyValue "1.4.0.0" -Force
-            $manifest | Add-Member -NotePropertyName DalamudApiLevel -NotePropertyValue 15 -Force
-            $manifest | ConvertTo-Json -Depth 10 | Set-Content "$output/HousingPos.json" -Encoding utf8
-          }
-          Compress-Archive -Path "$output/*" -DestinationPath "latest.zip" -Force
+          $package = "HousingPos/bin/Release/HousingPos/latest.zip"
+          if (-not (Test-Path $package)) { throw "DalamudPackager did not produce $package." }
+          Copy-Item $package "latest.zip" -Force
           Get-Item "latest.zip" | Format-List Name, Length
       - name: Upload packaged plugin
         uses: actions/upload-artifact@v4
