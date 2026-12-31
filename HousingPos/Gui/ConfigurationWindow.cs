@@ -54,7 +54,6 @@ namespace HousingPos.Gui
             if (ImGui.BeginChild("##SettingsRegion"))
             {
                 DrawGeneralSettings();
-                DrawDependenciesPopup();
                 if (ImGui.BeginChild("##ItemListRegion"))
                 {
                     DrawItemList();
@@ -97,7 +96,16 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Checkbox("##hideTooltipsOnOff", ref Config.ShowTooltips)) Config.Save();
             ImGui.SameLine();
-            if (ImGui.SmallButton("Dependencies")) ImGui.OpenPopup("##HousingPosDependencies");
+            if (ImGui.BeginCombo("##HousingPosDependencies", "Dependencies", ImGuiComboFlags.HeightSmall))
+            {
+                if (ImGui.Selectable("Artisan"))
+                    Util.OpenLink("https://github.com/PunishXIV/Artisan");
+                if (ImGui.Selectable("DisPlace"))
+                    Util.OpenLink("https://github.com/Drakansoul/DisPlace");
+                if (ImGui.Selectable("ReMakePlace"))
+                    Util.OpenLink("https://github.com/ReMakePlace/plugin");
+                ImGui.EndCombo();
+            }
 
             if (!Plugin.PreviewHookAvailable)
             {
@@ -436,64 +444,6 @@ namespace HousingPos.Gui
             }
 
         }
-        private void DrawMaterialListPopup()
-        {
-            if (ImGui.IsPopupOpen("##HousingPosMaterialList"))
-            {
-                ImGui.SetNextWindowSize(new Vector2(720, 480), ImGuiCond.FirstUseEver);
-                ImGui.SetNextWindowSizeConstraints(new Vector2(420, 260), new Vector2(1600, 1200));
-            }
-            if (!ImGui.BeginPopup("##HousingPosMaterialList")) return;
-
-            ImGui.TextUnformatted("Housing Materials");
-            ImGui.Separator();
-            var result = MaterialListService.Build(Config.HousingItemList);
-            if (result.Entries.Count == 0)
-            {
-                ImGui.TextUnformatted("No furniture requirements are available.");
-            }
-            else
-            {
-                ImGui.Text($"Items: {result.Entries.Count}   Outstanding: {result.Entries.Count(x => x.Remaining > 0)}");
-                if (ImGui.BeginTable("##HousingPosMaterials", 5, ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
-                {
-                    ImGui.TableSetupColumn("Item");
-                    ImGui.TableSetupColumn("Required");
-                    ImGui.TableSetupColumn("Owned");
-                    ImGui.TableSetupColumn("Needed");
-                    ImGui.TableSetupColumn("Source");
-                    ImGui.TableHeadersRow();
-                    foreach (var entry in result.Entries)
-                    {
-                        ImGui.TableNextRow();
-                        ImGui.TableNextColumn();
-                        ImGui.TextUnformatted(entry.Name);
-                        ImGui.TableNextColumn();
-                        ImGui.Text(entry.Required.ToString());
-                        ImGui.TableNextColumn();
-                        ImGui.Text(entry.Owned.ToString());
-                        ImGui.TableNextColumn();
-                        if (entry.Remaining == 0)
-                            ImGui.TextColored(new Vector4(0.3f, 0.9f, 0.4f, 1f), $"{entry.Owned}/{entry.Required}");
-                        else
-                            ImGui.Text($"{entry.Owned}/{entry.Required} (need {entry.Remaining})");
-                        ImGui.TableNextColumn();
-                        ImGui.TextUnformatted(entry.Source);
-                    }
-                    ImGui.EndTable();
-                }
-            }
-
-            if (result.AmbiguousRecipeItemIds.Count > 0)
-                ImGui.TextWrapped("Some items have multiple recipes. The first matching game-data recipe is used for the material breakdown; review recipe choices in Artisan before crafting.");
-
-            if (ImGui.Button("Send gathering materials to GBR"))
-                SendMaterialsToGatherBuddy(result);
-            if (!string.IsNullOrEmpty(materialListStatus))
-                ImGui.TextWrapped(materialListStatus);
-            ImGui.EndPopup();
-        }
-
         private void ImportCraftingListToArtisan()
         {
             try
@@ -517,86 +467,6 @@ namespace HousingPos.Gui
                 materialListStatus = $"Artisan is unavailable or rejected the list: {ex.Message}";
                 Plugin.LogError(materialListStatus, ex.ToString());
             }
-        }
-
-        private void SendMaterialsToGatherBuddy(MaterialListResult result)
-        {
-            try
-            {
-                if (result.BaseMaterials.Count == 0)
-                {
-                    ClearGatherBuddyHousingList();
-                    materialListStatus = "No outstanding base components remain after recipe expansion and inventory checks.";
-                    return;
-                }
-
-                // GatherBuddy Reborn's AddMaterialsToList IPC accepts item IDs and
-                // resolves them to supported gatherables internally. Send leaf
-                // recipe components, not the original housing furniture or
-                // intermediate crafted products; GBR filters out non-gatherables.
-                var addMaterials = HousingPos.Interface.GetIpcSubscriber<string, Dictionary<uint, int>, bool, int>("GatherBuddyReborn.Crafting.AddMaterialsToList");
-                var count = addMaterials.InvokeFunc("HousingPos - Current Layout", result.BaseMaterials, true);
-                if (count > 0)
-                {
-                    materialListStatus = $"Created or refreshed the GatherBuddy Reborn list ({count} gatherable entries). Enable it in GBR before starting gathering.";
-                    Plugin.Log(materialListStatus);
-                }
-                else
-                {
-                    ClearGatherBuddyHousingList();
-                    materialListStatus = "GatherBuddy Reborn did not recognize any remaining base components as gatherable. They may be vendor/quest items or unsupported materials.";
-                }
-            }
-            catch (Exception ex)
-            {
-                materialListStatus = $"GatherBuddy Reborn is unavailable or rejected the list: {ex.Message}";
-                Plugin.LogError(materialListStatus, ex.ToString());
-            }
-        }
-
-        private static void ClearGatherBuddyHousingList()
-        {
-            try
-            {
-                // This IPC only deletes lists created through GatherBuddy Reborn's
-                // crafting IPC, so it will not remove a user-created gathering list.
-                HousingPos.Interface.GetIpcSubscriber<string, bool>("GatherBuddyReborn.Crafting.DeleteList")
-                    .InvokeFunc("HousingPos - Current Layout");
-            }
-            catch
-            {
-                // GBR may be unavailable or the list may not exist.
-            }
-        }
-
-        private void DrawDependenciesPopup()
-        {
-            if (!ImGui.BeginPopup("##HousingPosDependencies")) return;
-            ImGui.TextUnformatted("Optional integrations");
-            ImGui.Separator();
-            bool artisanAvailable = false;
-            bool gbrAvailable = false;
-            try
-            {
-                HousingPos.Interface.GetIpcSubscriber<Dictionary<int, string>>("Artisan.GetLists").InvokeFunc();
-                artisanAvailable = true;
-            }
-            catch { }
-            try
-            {
-                HousingPos.Interface.GetIpcSubscriber<string, int>("GatherBuddyReborn.Crafting.GetListCount").InvokeFunc("HousingPos dependency check");
-                gbrAvailable = true;
-            }
-            catch { }
-
-            ImGui.Text($"Artisan: {(artisanAvailable ? "Available" : "Not detected")}");
-            ImGui.TextUnformatted("Used to create crafting lists from furniture recipes.");
-            ImGui.Separator();
-            ImGui.Text($"GatherBuddy Reborn: {(gbrAvailable ? "Available" : "Not detected")}");
-            ImGui.TextUnformatted("Used to create gathering lists from outstanding base materials.");
-            ImGui.Separator();
-            ImGui.TextUnformatted("Both integrations are optional. HousingPos furniture browsing, preview, and export continue to work without them.");
-            ImGui.EndPopup();
         }
 
         private void ExportMakePlaceLayout(string filePath)
