@@ -30,6 +30,7 @@ public static class MaterialListService
 {
     private const int MaxRecipeDepth = 12;
     private static Dictionary<uint, Recipe>? recipeByResult;
+    private static HashSet<uint>? gatheringItemIds;
 
     public static MaterialListResult Build(IReadOnlyList<HousingItem> housingItems)
     {
@@ -42,6 +43,7 @@ public static class MaterialListService
         var recipeCounts = new Dictionary<uint, int>();
         var recipeOrder = new List<uint>();
         var recipeSheet = GetRecipes();
+        var gatherables = GetGatheringItemIds();
 
         var rootRequirements = new Dictionary<uint, int>();
         foreach (var item in housingItems)
@@ -83,7 +85,9 @@ public static class MaterialListService
                 {
                     ItemId = itemId,
                     Name = GetItemName(itemId),
-                    Source = recipeSheet.ContainsKey(itemId) ? "Crafted (Artisan)" : "Gathering / vendor / other"
+                    Source = recipeSheet.ContainsKey(itemId)
+                        ? "Crafted (Artisan)"
+                        : gatherables.Contains(itemId) ? "Gathered (GBR)" : "Vendor / quest / other"
                 };
                 mutableEntries[itemId] = entry;
             }
@@ -104,7 +108,7 @@ public static class MaterialListService
                 if (!recipeOrder.Contains(recipe.RowId))
                     recipeOrder.Add(recipe.RowId);
             }
-            else
+            else if (gatherables.Contains(itemId))
             {
                 result.GatheringMaterials[itemId] = result.GatheringMaterials.GetValueOrDefault(itemId) + remaining;
             }
@@ -149,6 +153,28 @@ public static class MaterialListService
         }
         recipeByResult = lookup;
         return lookup;
+    }
+
+    private static HashSet<uint> GetGatheringItemIds()
+    {
+        if (gatheringItemIds != null)
+            return gatheringItemIds;
+
+        var ids = new HashSet<uint>();
+        foreach (var gatheringItem in HousingPos.Data.GetExcelSheet<GatheringItem>())
+        {
+            object? itemRef = ReadMember(typeof(GatheringItem), gatheringItem, "Item");
+            object? rowIdValue = itemRef == null ? null : ReadMember(itemRef.GetType(), itemRef, "RowId");
+            if (rowIdValue == null)
+                continue;
+
+            uint itemId = Convert.ToUInt32(rowIdValue);
+            if (itemId != 0)
+                ids.Add(itemId);
+        }
+
+        gatheringItemIds = ids;
+        return ids;
     }
 
     private static IEnumerable<(uint ItemId, int Amount)> GetIngredients(Recipe recipe)
