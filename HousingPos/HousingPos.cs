@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin;
+using Dalamud.IoC;
 using Dalamud.Game.Command;
 using Dalamud.Game.Gui;
 using Lumina.Excel.Sheets;
@@ -29,23 +30,35 @@ namespace HousingPos
         public OpcodeDefinition Opcode { get; private set; }
 
 
-        public static ICommandManager CommandManager { get; private set; }
-        public static IFramework Framework { get; private set; }
-        public static ISigScanner SigScanner { get; private set; }
-        // The plugin interface is supplied by Dalamud through constructor injection.
-        // All required services are supplied through constructor injection.
-        public static IDalamudPluginInterface Interface { get; private set; }
-        public static IGameGui GameGui { get; private set; }
-        public static IChatGui ChatGui { get; private set; }
-        public static IClientState ClientState { get; private set; }
-        public static IObjectTable ObjectTable { get; private set; }
-        public static IPlayerState PlayerState { get; private set; }
-        public static IDataManager Data { get; private set; }
-        public static ISigScanner Scanner { get; private set; }
-        public static IGameInteropProvider Hook { get; private set; }
-        public static IPluginLog PluginLog { get; private set; }
-        public static ITextureProvider Tex { get; private set; }
-        public static ICondition Condition { get; private set; }
+        [PluginService]
+        public static ICommandManager CommandManager { get; private set; } = null!;
+        [PluginService]
+        public static IFramework Framework { get; private set; } = null!;
+        [PluginService]
+        public static ISigScanner SigScanner { get; private set; } = null!;
+        [PluginService]
+        public static IDalamudPluginInterface Interface { get; private set; } = null!;
+        [PluginService]
+        public static IGameGui GameGui { get; private set; } = null!;
+        [PluginService]
+        public static IChatGui ChatGui { get; private set; } = null!;
+        [PluginService]
+        public static IClientState ClientState { get; private set; } = null!;
+        [PluginService]
+        public static IObjectTable ObjectTable { get; private set; } = null!;
+        [PluginService]
+        public static IPlayerState PlayerState { get; private set; } = null!;
+        [PluginService]
+        public static IDataManager Data { get; private set; } = null!;
+        public static ISigScanner Scanner => SigScanner;
+        [PluginService]
+        public static IGameInteropProvider Hook { get; private set; } = null!;
+        [PluginService]
+        public static IPluginLog PluginLog { get; private set; } = null!;
+        [PluginService]
+        public static ITextureProvider Tex { get; private set; } = null!;
+        [PluginService]
+        public static ICondition Condition { get; private set; } = null!;
 
         private Localizer _localizer;
 
@@ -118,41 +131,20 @@ namespace HousingPos
             }
         }
 
-        public HousingPos(
-            IDalamudPluginInterface pluginInterface,
-            ICommandManager commandManager,
-            IFramework framework,
-            ISigScanner sigScanner,
-            IGameGui gameGui,
-            IChatGui chatGui,
-            IClientState clientState,
-            IObjectTable objectTable,
-            IPlayerState playerState,
-            IDataManager data,
-            IGameInteropProvider hook,
-            IPluginLog pluginLog,
-            ITextureProvider textureProvider,
-            ICondition condition)
+        public HousingPos()
         {
             try
             {
-                // Use Dalamud's documented constructor-injection path. Avoid relying on
-                // manual injection of PluginService attributes into this plugin instance.
-                Interface = pluginInterface ?? throw new ArgumentNullException(nameof(pluginInterface));
-                CommandManager = commandManager ?? throw new ArgumentNullException(nameof(commandManager));
-                Framework = framework ?? throw new ArgumentNullException(nameof(framework));
-                SigScanner = sigScanner ?? throw new ArgumentNullException(nameof(sigScanner));
-                Scanner = sigScanner;
-                GameGui = gameGui ?? throw new ArgumentNullException(nameof(gameGui));
-                ChatGui = chatGui ?? throw new ArgumentNullException(nameof(chatGui));
-                ClientState = clientState ?? throw new ArgumentNullException(nameof(clientState));
-                ObjectTable = objectTable ?? throw new ArgumentNullException(nameof(objectTable));
-                PlayerState = playerState ?? throw new ArgumentNullException(nameof(playerState));
-                Data = data ?? throw new ArgumentNullException(nameof(data));
-                Hook = hook ?? throw new ArgumentNullException(nameof(hook));
-                PluginLog = pluginLog ?? throw new ArgumentNullException(nameof(pluginLog));
-                Tex = textureProvider ?? throw new ArgumentNullException(nameof(textureProvider));
-                Condition = condition ?? throw new ArgumentNullException(nameof(condition));
+                // Dalamud injects the static [PluginService] properties before
+                // invoking this parameterless plugin constructor.
+                if (Interface == null || CommandManager == null || Framework == null ||
+                    SigScanner == null || GameGui == null || ChatGui == null ||
+                    ClientState == null || ObjectTable == null || PlayerState == null ||
+                    Data == null || Hook == null || PluginLog == null || Tex == null ||
+                    Condition == null)
+                {
+                    throw new InvalidOperationException("Dalamud did not populate all required HousingPos plugin services.");
+                }
 
                 Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
                 RefreshFurnitureList(ref Config.HousingItemList);
