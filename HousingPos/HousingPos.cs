@@ -147,7 +147,30 @@ namespace HousingPos
                 }
 
                 Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
-                RefreshFurnitureList(ref Config.HousingItemList);
+
+                // Older or partially written configuration files can deserialize
+                // collection fields as null. Normalize them before any startup code
+                // enumerates or mutates them.
+                Config.HousingItemList ??= new List<HousingItem>();
+                Config.HiddenScreenItemHistory ??= new List<int>();
+                Config.GroupingList ??= new List<int>();
+                Config.Tags ??= new List<string>();
+                Config.TagsSelectList ??= new List<bool>();
+                Config.UploadItems ??= new List<HousingItem>();
+                Config.CloudMap ??= new List<CloudMap>();
+                Config.UILanguage = "en";
+
+                // Furniture-key migration is helpful but must not prevent the plugin
+                // UI from loading if a game-data sheet is temporarily unavailable.
+                try
+                {
+                    RefreshFurnitureList(ref Config.HousingItemList);
+                }
+                catch (Exception migrationException)
+                {
+                    PluginLog.Warning(migrationException, "HousingPos Renewed: skipped furniture configuration migration during startup.");
+                }
+
                 Config.Grouping = false;
                 Config.Save();
                 _localizer = new Localizer(Config.UILanguage);
@@ -199,8 +222,9 @@ namespace HousingPos
             {
                 PreviewHookAvailable = false;
                 PreviewHookStatus = $"Housing preview is unavailable: {ex.Message}";
+                // Preview is optional. Do not turn a persistence failure while
+                // disabling it into a fatal plugin-construction failure.
                 Config.Previewing = false;
-                Config.Save();
 
                 try
                 {
@@ -227,15 +251,24 @@ namespace HousingPos
 
         public void RefreshFurnitureList(ref List<HousingItem> FurnitureList)
         {
-            for(var i = 0; i < FurnitureList.Count; i++)
+            FurnitureList ??= new List<HousingItem>();
+            var furnitureSheet = Data.GetExcelSheet<HousingFurniture>();
+            if (furnitureSheet == null)
+                return;
+
+            for (var i = 0; i < FurnitureList.Count; i++)
             {
-                if(FurnitureList[i].ModelKey > 0 && FurnitureList[i].FurnitureKey == 0)
-                {
-                    FurnitureList[i].FurnitureKey = (uint)(FurnitureList[i].ModelKey + 0x30000);
-                    Nullable<HousingFurniture> furniture = Data.GetExcelSheet<HousingFurniture>().GetRow(FurnitureList[i].FurnitureKey);
-                    if (furniture == null) continue;
-                    FurnitureList[i].ModelKey = furniture.Value.ModelKey;
-                }
+                var item = FurnitureList[i];
+                if (item == null || item.ModelKey == 0 || item.FurnitureKey != 0)
+                    continue;
+
+                var furnitureKey = (uint)(item.ModelKey + 0x30000);
+                var furniture = furnitureSheet.GetRow(furnitureKey);
+                if (furniture == null)
+                    continue;
+
+                item.FurnitureKey = furnitureKey;
+                item.ModelKey = furniture.Value.ModelKey;
             }
         }
 
