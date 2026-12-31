@@ -67,7 +67,7 @@ namespace HousingPos.Gui
                 }
                 else
                 {
-                    ImGui.Text($"Items: {result.Entries.Count}   Remaining: {result.Entries.Sum(x => x.Remaining)}");
+                    ImGui.Text($"Items: {result.TotalItems}   Remaining: {result.RemainingItems}");
                     if (ImGui.BeginTable("##HousingPosPersistentMaterials", 5,
                         ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
                     {
