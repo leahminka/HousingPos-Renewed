@@ -472,7 +472,7 @@ namespace HousingPos.Gui
                     rotation = new[] { 0f, 0f, 0f, 1f },
                     scale = new[] { 1f, 1f, 1f }
                 },
-                houseSize = string.Empty,
+                houseSize = Config.MakePlaceHouseSize ?? string.Empty,
                 interiorScale = 1f,
                 interiorFixture = Array.Empty<object>(),
                 interiorFurniture = furniture,
@@ -839,6 +839,11 @@ namespace HousingPos.Gui
 
             // Match complete housing-type words, not arbitrary substrings.
             // In particular, "Private Chambers" must not match "Private House".
+            // Free Company private chambers are small housing rooms, not
+            // unknown locations. Match these explicit names before generic
+            // house terminology so they cannot fall through classification.
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\b(Private\s+Chambers?|Private\s+Room|FC\s+Room|Free\s+Company\s+Room)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                return "Small";
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bApartment\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Apartment";
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bCottage\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
@@ -880,6 +885,8 @@ namespace HousingPos.Gui
             if (ImGui.Button(_localizer.Localize("Import") + "##" + uniqueId))
             {
                 Config.LocationId = cloudMap.LocationId;
+                Config.MakePlaceHouseSize = GetCloudCategory(GetCloudLocationText(cloudMap)) ?? string.Empty;
+                Config.Save();
                 HousingPos.PluginLog.Info("CloudMap Hash: {0}", cloudMap.Hash);
                 if (cloudMap.Hash != "")
                 {
