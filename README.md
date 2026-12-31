@@ -27,6 +27,10 @@ Maintained by **leahminka**, with credit to the original author **Bluefissure**.
 
 After installing the custom repository, future releases are delivered through Dalamud. Open the Plugin Installer and refresh the list to check for an available update. You do not need to add a different repository URL for each release.
 
+## Latest maintenance update
+
+Version 1.5.2 fixes a guarded Z-coordinate editing issue and updates the secondary documentation to use `/hous` and the current `master` custom repository URL.
+
 ## Features
 
 - Read the furniture list from a house where your character has decorating permission.
@@ -73,4 +77,4 @@ HousingPos Renewed is a Dalamud plugin targeting API level 15. It requires a com
 HousingPos Renewed is a community-maintained continuation of the original HousingPos project.
 
 
-<!-- [release] Publish HousingPos Renewed v1.5.1 category and command fixes -->
+<!-- [release] Publish HousingPos Renewed v1.5.2 audit fixes -->
