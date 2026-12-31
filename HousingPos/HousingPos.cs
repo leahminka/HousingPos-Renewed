@@ -45,6 +45,10 @@ namespace HousingPos
         [PluginService]
         public static IClientState ClientState { get; private set; }
         [PluginService]
+        public static IObjectTable ObjectTable { get; private set; }
+        [PluginService]
+        public static IPlayerState PlayerState { get; private set; }
+        [PluginService]
         public static IDataManager Data { get; private set; }
         [PluginService]
         public static ISigScanner Scanner { get; private set; }
@@ -66,7 +70,7 @@ namespace HousingPos
 
         public List<HousingItem> HousingItemList = new List<HousingItem>();
         public List<int> PreviewPages = new List<int>();
-        public int PreviewTerritory = 0;
+        public uint PreviewTerritory = 0;
 
         public IntPtr LoadHousingFunc;
         [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
@@ -190,7 +194,7 @@ namespace HousingPos
                 Config.HousingItemList = HousingItemList.ToList();
                 Config.HiddenScreenItemHistory = new List<int>();
                 var territoryTypeId = ClientState.TerritoryType;
-                Config.LocationId = territoryTypeId;
+                Config.LocationId = (int)territoryTypeId;
                 Config.Save();
             }
             else
@@ -418,7 +422,7 @@ namespace HousingPos
             }
             return this.LoadHousingFuncHook.Original(a1, a2);
         }
-        private void TerritoryChanged(ushort e)
+        private void TerritoryChanged(uint e)
         {
             Config.DrawScreen = false;
             Config.Save();
