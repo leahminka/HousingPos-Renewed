@@ -121,7 +121,7 @@ namespace HousingPos
                 if (ClientState != null)
                     ClientState.TerritoryChanged -= TerritoryChanged;
                 if (CommandManager != null)
-                    CommandManager.RemoveHandler("/xhouse");
+                    CommandManager.RemoveHandler("/hous");
                 Gui?.Dispose();
                 Gui = null;
             }
@@ -188,9 +188,9 @@ namespace HousingPos
 
                 Initialize();
 
-                CommandManager.AddHandler("/xhouse", new CommandInfo(CommandHandler)
+                CommandManager.AddHandler("/hous", new CommandInfo(CommandHandler)
                 {
-                    HelpMessage = "/xhouse - load housing item list."
+                    HelpMessage = "/hous - open HousingPos Renewed and load the housing item list."
                 });
                 Gui = new PluginUi(this);
                 ClientState.TerritoryChanged += TerritoryChanged;
