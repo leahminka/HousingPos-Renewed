@@ -15,6 +15,8 @@ namespace HousingPos
         public HousingPosLanguage HousingPosLanguage = HousingPosLanguage.Client;
         public bool ShowTooltips = true;
         public bool Previewing = false;
+        // User's requested Preview setting, retained even if the native hook is unavailable.
+        public bool PreviewRequested = false;
         public bool DrawScreen = false;
         public float DrawDistance = 0;
         public List<int> HiddenScreenItemHistory = new List<int>();
