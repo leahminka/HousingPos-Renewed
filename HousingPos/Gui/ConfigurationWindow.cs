@@ -317,15 +317,24 @@ namespace HousingPos.Gui
             {
                 if (ImGui.MenuItem("Export"))
                 {
-                    try
+                    if (Config.HousingItemList == null || Config.HousingItemList.Count == 0)
                     {
-                        string str = JsonConvert.SerializeObject(Config.HousingItemList);
-                        Win32Clipboard.CopyTextToClipboard(str);
-                        Plugin.Log(String.Format(_localizer.Localize("Exported {0} items to your clipboard."), Config.HousingItemList.Count));
+                        Plugin.LogError("Nothing to export. The current layout is empty.");
                     }
-                    catch (Exception e)
+                    else
                     {
-                        Plugin.LogError($"Error while exporting items: {e.Message}");
+                        try
+                        {
+                            string str = JsonConvert.SerializeObject(Config.HousingItemList);
+                            if (Win32Clipboard.CopyTextToClipboard(str))
+                                Plugin.Log(String.Format(_localizer.Localize("Exported {0} items to your clipboard."), Config.HousingItemList.Count));
+                            else
+                                Plugin.LogError("Export failed: Windows did not confirm that the layout was copied to the clipboard.");
+                        }
+                        catch (Exception e)
+                        {
+                            Plugin.LogError($"Error while exporting items: {e.Message}", e.ToString());
+                        }
                     }
                 }
                 if (ImGui.MenuItem("Export as File"))
