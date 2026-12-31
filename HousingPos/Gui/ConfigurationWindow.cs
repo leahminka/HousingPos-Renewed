@@ -434,8 +434,11 @@ namespace HousingPos.Gui
         }
         private void DrawMaterialListPopup()
         {
-            ImGui.SetNextWindowSize(new Vector2(720, 480), ImGuiCond.FirstUseEver);
-            ImGui.SetNextWindowSizeConstraints(new Vector2(420, 260), new Vector2(1600, 1200));
+            if (ImGui.IsPopupOpen("##HousingPosMaterialList"))
+            {
+                ImGui.SetNextWindowSize(new Vector2(720, 480), ImGuiCond.FirstUseEver);
+                ImGui.SetNextWindowSizeConstraints(new Vector2(420, 260), new Vector2(1600, 1200));
+            }
             if (!ImGui.BeginPopup("##HousingPosMaterialList")) return;
 
             ImGui.TextUnformatted("Housing Materials");
