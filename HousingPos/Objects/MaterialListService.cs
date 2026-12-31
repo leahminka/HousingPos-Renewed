@@ -21,10 +21,6 @@ public sealed class MaterialListEntry
 public sealed class MaterialListResult
 {
     public List<MaterialListEntry> Entries { get; } = new();
-    // All outstanding leaf components after recursively expanding craftable items.
-    // GatherBuddy Reborn filters this set to the gatherables it actually supports.
-    public Dictionary<uint, int> BaseMaterials { get; } = new();
-    public Dictionary<uint, int> GatheringMaterials { get; } = new();
     public List<uint> AmbiguousRecipeItemIds { get; } = new();
     public uint[] RecipeIds { get; set; } = Array.Empty<uint>();
     public int[] CraftCounts { get; set; } = Array.Empty<int>();
@@ -92,7 +88,7 @@ public static class MaterialListService
                     Name = GetItemName(itemId),
                     Source = recipeSheet.ContainsKey(itemId)
                         ? (ambiguousRecipeOutputIds.Contains(itemId) ? "Crafted (multiple recipes)" : "Crafted (Artisan)")
-                        : gatherables.Contains(itemId) ? "Gathered (GBR)" : "Vendor / quest / other"
+                        : gatherables.Contains(itemId) ? "Gathered" : "Vendor / quest / other"
                 };
                 mutableEntries[itemId] = entry;
             }
@@ -108,7 +104,7 @@ public static class MaterialListService
             {
                 // Do not silently pick one of several valid recipes. Keep the
                 // requirement visible for manual recipe selection in Artisan,
-                // but never feed an arbitrary expansion to GatherBuddy Reborn.
+                // rather than silently expanding an arbitrary recipe.
                 entry.Source = "Crafted (choose recipe in Artisan)";
                 return;
             }
@@ -132,12 +128,6 @@ public static class MaterialListService
             }
             else
             {
-                // These are the actual leaf components required after recipe
-                // expansion. GBR's IPC resolves these item IDs to supported
-                // gathering nodes/fish and ignores vendor/quest-only materials.
-                result.BaseMaterials[itemId] = result.BaseMaterials.GetValueOrDefault(itemId) + remaining;
-                if (gatherables.Contains(itemId))
-                    result.GatheringMaterials[itemId] = result.GatheringMaterials.GetValueOrDefault(itemId) + remaining;
             }
         }
     }
