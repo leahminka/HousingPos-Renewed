@@ -36,7 +36,8 @@ namespace HousingPos
         public static IFramework Framework { get; private set; }
         [PluginService]
         public static ISigScanner SigScanner { get; private set; }
-        [PluginService]
+        // The plugin interface is supplied by Dalamud through constructor injection.
+        // Other services are populated explicitly with pluginInterface.Inject(this).
         public static IDalamudPluginInterface Interface { get; private set; }
         [PluginService]
         public static IGameGui GameGui { get; private set; }
@@ -130,17 +131,27 @@ namespace HousingPos
             }
         }
 
-        public HousingPos()
+        public HousingPos(IDalamudPluginInterface pluginInterface)
         {
-            Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
-            // Config.Initialize(Interface);
-            RefreshFurnitureList(ref Config.HousingItemList);
-            Config.Grouping = false;
-            Config.Save();
-            _localizer = new Localizer(Config.UILanguage);
-            // LoadOffset();
             try
             {
+                // Static [PluginService] properties are not populated automatically just
+                // because they are declared on the plugin class. Inject them before the
+                // first service access, and retain the constructor-injected interface.
+                Interface = pluginInterface ?? throw new ArgumentNullException(nameof(pluginInterface));
+                if (!pluginInterface.Inject(this))
+                    throw new InvalidOperationException("Dalamud service injection failed for HousingPos Renewed.");
+
+                if (CommandManager == null || Data == null || Scanner == null || Hook == null ||
+                    PluginLog == null || ClientState == null || Condition == null || ChatGui == null)
+                    throw new InvalidOperationException("One or more required Dalamud services were not injected. Check the plugin's Dalamud API compatibility.");
+
+                Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
+                RefreshFurnitureList(ref Config.HousingItemList);
+                Config.Grouping = false;
+                Config.Save();
+                _localizer = new Localizer(Config.UILanguage);
+
                 Initialize();
 
                 CommandManager.AddHandler("/xhouse", new CommandInfo(CommandHandler)
@@ -152,12 +163,12 @@ namespace HousingPos
             }
             catch (Exception ex)
             {
-                PluginLog.Error(ex, "HousingPos Renewed failed during plugin initialization.");
+                PluginLog?.Error(ex, "HousingPos Renewed failed during plugin initialization.");
                 Dispose();
                 throw;
             }
-
         }
+
         public void Initialize()
         {
             //Network.NetworkMessage += OnNetwork;
@@ -172,13 +183,13 @@ namespace HousingPos
             //    UIFunc,
             //    new UIFuncDelegate(UIFuncDetour)
             //);
-            Condition.ConditionChange += OnConditionChange;
             LoadHousingFuncHook = Hook.HookFromAddress<LoadHousingFuncDelegate>(
                 LoadHousingFunc,
                 new LoadHousingFuncDelegate(LoadHousingFuncDetour)
             );
-            //UIFuncHook.Enable();
             LoadHousingFuncHook.Enable();
+            Condition.ConditionChange += OnConditionChange;
+            //UIFuncHook.Enable();
             //LoadHouFurFuncHook.Enable();
         }
 
