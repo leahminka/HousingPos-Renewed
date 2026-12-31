@@ -15,8 +15,6 @@ namespace HousingPos.Objects
         public string Hash;
         public string ObjectId;
         public string Tags;
-        // Optional field for cloud backends that publish explicit property-size metadata.
-        public string HouseSize { get; set; } = string.Empty;
         public CloudMap(int locationId, string uploadName, string hash, string tags, string objectId)
         {
             LocationId = locationId;
