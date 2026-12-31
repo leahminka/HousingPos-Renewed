@@ -397,7 +397,7 @@ namespace HousingPos.Gui
                     }
                 }
             }
-            ImGui.SameLine(ImGui.GetColumnWidth() - 260);
+            ImGui.SameLine(ImGui.GetColumnWidth() - 272); // Leave a clear gap before the Group button.
             if (ImGui.Button("Create List")) ImGui.OpenPopup("##HousingPosMaterialList");
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
