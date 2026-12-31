@@ -311,37 +311,6 @@ namespace HousingPos.Gui
                 Config.Save();
             }
             ImGui.SameLine();
-            if (ImGui.Button(_localizer.Localize("Copy")))
-            {
-                try
-                {
-                    string str = _localizer.Localize("Only for purchasing, please use Export/Import for the whole preset.\n");
-                    var itemList = new List<string>();
-                    foreach (var housingItem in Config.HousingItemList)
-                    {
-                        itemList.Add($"item#{housingItem.ItemKey}\t{housingItem.Name}");
-                        if (housingItem.children.Count > 0)
-                        {
-                            foreach(var childItem in housingItem.children)
-                            {
-                                itemList.Add($"item#{childItem.ItemKey}\t{childItem.Name}");
-                            }
-                        }
-                    }
-                    var itemSet = new HashSet<string>(itemList);
-                    foreach (string itemName in itemSet)
-                    {
-                        str += $"{itemName}\t{itemList.Count(x => x == itemName)}\n";
-                    }
-                    Win32Clipboard.CopyTextToClipboard(str);
-                    Plugin.Log(String.Format(_localizer.Localize("Copied {0} items to your clipboard."), itemSet.Count));
-                }
-                catch (Exception e)
-                {
-                    Plugin.LogError($"Error while exporting all items: {e.Message}");
-                }
-            }
-            ImGui.SameLine();
             if (ImGui.Button(_localizer.Localize("Export")))
                 ImGui.OpenPopup("##HousingPosExportOptions");
             if (ImGui.BeginPopup("##HousingPosExportOptions"))
@@ -384,24 +353,60 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Button(_localizer.Localize("Import")))
             {
-                string str = ImGui.GetClipboardText();
-                if (string.IsNullOrWhiteSpace(str))
+                var clipboardText = ImGui.GetClipboardText();
+                if (string.IsNullOrWhiteSpace(clipboardText))
                 {
-                    Plugin.Log("Nothing is copied!");
+                    Plugin.Log("Clipboard is empty. Nothing was imported; your current furniture list was left unchanged.");
                 }
                 else
                 {
                     try
                     {
-                        Config.HousingItemList = JsonConvert.DeserializeObject<List<HousingItem>>(str);
-                        Plugin.TranslateFurnitureList(ref Config.HousingItemList);
-                        Config.ResetRecord();
-                        Plugin.Log(String.Format(_localizer.Localize("Imported {0} items from your clipboard."), Config.HousingItemList.Count));
+                        // Parse into a temporary list first. Never replace the active layout
+                        // until the clipboard payload has been validated and translated.
+                        var importedItems = JsonConvert.DeserializeObject<List<HousingItem>>(clipboardText);
+                        if (importedItems != null)
+                        {
+                            if (importedItems.Any(item => item == null))
+                                throw new JsonSerializationException("The layout contains an empty furniture entry.");
+
+                            Plugin.TranslateFurnitureList(ref importedItems);
+                            Config.HousingItemList = importedItems;
+                            Config.ResetRecord();
+                            Config.Save();
+                            Plugin.Log(String.Format(_localizer.Localize("Imported {0} items from your clipboard."), Config.HousingItemList.Count));
+                        }
+                        else
+                        {
+                            // A JSON null value is not a layout and must not be passed
+                            // to the legacy importer or allowed to clear the current list.
+                            throw new JsonSerializationException("The clipboard contains JSON null, not a HousingPos layout.");
+                        }
+                    }
+                    catch (JsonException jsonException)
+                    {
+                        // Only try the legacy Chocobo format when its identifying
+                        // structure is present. Arbitrary or malformed JSON is rejected.
+                        try
+                        {
+                            var legacyPayload = JObject.Parse(clipboardText);
+                            if (legacyPayload["list"] is JArray)
+                            {
+                                LoadChocoboSave(clipboardText);
+                            }
+                            else
+                            {
+                                Plugin.LogError($"Unsupported or invalid layout data: {jsonException.Message}");
+                            }
+                        }
+                        catch (JsonException)
+                        {
+                            Plugin.LogError($"Unsupported or invalid layout data: {jsonException.Message}");
+                        }
                     }
                     catch (Exception e)
                     {
                         Plugin.LogError($"Error while importing items: {e.Message}");
-                        LoadChocoboSave(str);
                     }
                 }
             }
