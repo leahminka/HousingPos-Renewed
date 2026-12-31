@@ -126,9 +126,6 @@ public static class MaterialListService
                 if (!recipeOrder.Contains(recipe.RowId))
                     recipeOrder.Add(recipe.RowId);
             }
-            else
-            {
-            }
         }
     }
 
