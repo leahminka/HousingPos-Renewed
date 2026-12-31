@@ -4,7 +4,7 @@
     "Name": "HousingPos Renewed",
     "Punchline": "Save, share, and preview FFXIV housing layouts.",
     "Description": "Read housing furniture lists, save and restore layouts, organize furniture groups, draw layout markers, and preview decoration plans locally. Preview mode intercepts the client-side housing load and does not submit permanent furniture placements to the game server.",
-    "Changelog": "v1.4.5: Fix API 15 Lumina furniture-row handling and prevent configuration-save failures from aborting plugin startup; harden startup migration and package validation.",
+    "Changelog": "v1.4.5: Add cloud layout name search, tag filtering, tag-based categories, and alphabetical sorting; add optional house-size sorting metadata while preserving the existing import workflow. Includes API 15 startup and package validation fixes.",
     "InternalName": "HousingPos",
     "AssemblyVersion": "1.4.5.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
