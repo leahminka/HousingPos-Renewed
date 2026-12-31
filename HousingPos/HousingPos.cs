@@ -2,8 +2,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin;
+using Dalamud.IoC;
 using Dalamud.Game.Command;
-using Dalamud.Game.Network;
 using Dalamud.Game.Gui;
 using Lumina.Excel.Sheets;
 using HousingPos.Objects;
@@ -11,7 +11,6 @@ using System.Runtime.InteropServices;
 using Dalamud.Game;
 using Dalamud.Hooking;
 using HousingPos.Gui;
-using Dalamud.IoC;
 using Dalamud.Game.ClientState;
 using Dalamud.Data;
 using Dalamud.Logging;
@@ -25,38 +24,41 @@ namespace HousingPos
 
     public class HousingPos : IDalamudPlugin
     {
-        public string Name => "HousingPos";
+        public string Name => "HousingPos Renewed";
         public PluginUi Gui { get; private set; }
         public Configuration Config { get; private set; }
         public OpcodeDefinition Opcode { get; private set; }
 
 
         [PluginService]
-        public static ICommandManager CommandManager { get; private set; }
+        public static ICommandManager CommandManager { get; private set; } = null!;
         [PluginService]
-        public static IFramework Framework { get; private set; }
+        public static IFramework Framework { get; private set; } = null!;
         [PluginService]
-        public static ISigScanner SigScanner { get; private set; }
+        public static ISigScanner SigScanner { get; private set; } = null!;
         [PluginService]
-        public static IDalamudPluginInterface Interface { get; private set; }
+        public static IDalamudPluginInterface Interface { get; private set; } = null!;
         [PluginService]
-        public static IGameGui GameGui { get; private set; }
+        public static IGameGui GameGui { get; private set; } = null!;
         [PluginService]
-        public static IChatGui ChatGui { get; private set; }
+        public static IChatGui ChatGui { get; private set; } = null!;
         [PluginService]
-        public static IClientState ClientState { get; private set; }
+        public static IClientState ClientState { get; private set; } = null!;
         [PluginService]
-        public static IDataManager Data { get; private set; }
+        public static IObjectTable ObjectTable { get; private set; } = null!;
         [PluginService]
-        public static ISigScanner Scanner { get; private set; }
+        public static IPlayerState PlayerState { get; private set; } = null!;
         [PluginService]
-        public static IGameInteropProvider Hook { get; private set; }
+        public static IDataManager Data { get; private set; } = null!;
+        public static ISigScanner Scanner => SigScanner;
         [PluginService]
-        public static IPluginLog PluginLog { get; private set; }
+        public static IGameInteropProvider Hook { get; private set; } = null!;
         [PluginService]
-        public static ITextureProvider Tex { get; private set; }
+        public static IPluginLog PluginLog { get; private set; } = null!;
         [PluginService]
-        public static ICondition Condition { get; private set; }
+        public static ITextureProvider Tex { get; private set; } = null!;
+        [PluginService]
+        public static ICondition Condition { get; private set; } = null!;
 
         private Localizer _localizer;
 
@@ -67,8 +69,10 @@ namespace HousingPos
 
         public List<HousingItem> HousingItemList = new List<HousingItem>();
         public List<int> PreviewPages = new List<int>();
-        public int PreviewTerritory = 0;
+        public uint PreviewTerritory = 0;
 
+        public bool PreviewHookAvailable { get; private set; }
+        public string PreviewHookStatus { get; private set; } = "Preview hook has not been initialized.";
         public IntPtr LoadHousingFunc;
         [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
         private delegate Int64 LoadHousingFuncDelegate(Int64 a1, Int64 a2);
@@ -83,70 +87,201 @@ namespace HousingPos
         private Hook<UIFuncDelegate> UIFuncHook;
         public void Dispose()
         {
-            //Network.NetworkMessage -= OnNetwork;
-            Condition.ConditionChange -= OnConditionChange;
-            LoadHousingFuncHook.Disable();
-            LoadHousingFuncHook.Dispose();
-            //UIFuncHook.Disable();
-            Config.PlaceAnywhere = false;
-            ClientState.TerritoryChanged -= TerritoryChanged;
-            CommandManager.RemoveHandler("/xhouse");
-            Gui?.Dispose();
+            // A plugin can fail part-way through construction. Cleanup must be safe
+            // even when services, hooks, or the UI were never initialized.
+            try
+            {
+                if (Condition != null)
+                    Condition.ConditionChange -= OnConditionChange;
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed: failed to detach condition event during cleanup.");
+            }
+
+            try
+            {
+                if (LoadHousingFuncHook != null)
+                {
+                    if (LoadHousingFuncHook.IsEnabled)
+                        LoadHousingFuncHook.Disable();
+                    LoadHousingFuncHook.Dispose();
+                    LoadHousingFuncHook = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed: failed to dispose housing hook.");
+            }
+
+            try
+            {
+                if (Config != null)
+                    Config.PlaceAnywhere = false;
+                if (ClientState != null)
+                    ClientState.TerritoryChanged -= TerritoryChanged;
+                if (CommandManager != null)
+                    CommandManager.RemoveHandler("/xhouse");
+                Gui?.Dispose();
+                Gui = null;
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed: failed to clean up plugin UI or command.");
+            }
         }
 
         public HousingPos()
         {
-            Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
-            // Config.Initialize(Interface);
-            RefreshFurnitureList(ref Config.HousingItemList);
-            Config.Grouping = false;
-            Config.Save();
-            _localizer = new Localizer(Config.UILanguage);
-            // LoadOffset();
-            Initialize();
-
-            CommandManager.AddHandler("/xhouse", new CommandInfo(CommandHandler)
+            try
             {
-                HelpMessage = "/xhouse - load housing item list."
-            });
-            Gui = new PluginUi(this);
-            ClientState.TerritoryChanged += TerritoryChanged;
+                // Dalamud injects the static [PluginService] properties before
+                // invoking this parameterless plugin constructor.
+                if (Interface == null || CommandManager == null || Framework == null ||
+                    SigScanner == null || GameGui == null || ChatGui == null ||
+                    ClientState == null || ObjectTable == null || PlayerState == null ||
+                    Data == null || Hook == null || PluginLog == null || Tex == null ||
+                    Condition == null)
+                {
+                    throw new InvalidOperationException("Dalamud did not populate all required HousingPos plugin services.");
+                }
 
+                Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
+
+                // Older or partially written configuration files can deserialize
+                // collection fields as null. Normalize them before any startup code
+                // enumerates or mutates them.
+                Config.HousingItemList ??= new List<HousingItem>();
+                Config.HiddenScreenItemHistory ??= new List<int>();
+                Config.GroupingList ??= new List<int>();
+                Config.Tags ??= new List<string>();
+                Config.TagsSelectList ??= new List<bool>();
+                Config.UploadItems ??= new List<HousingItem>();
+                Config.CloudMap ??= new List<CloudMap>();
+                Config.UILanguage = "en";
+
+                // Furniture-key migration is helpful but must not prevent the plugin
+                // UI from loading if a game-data sheet is temporarily unavailable.
+                try
+                {
+                    RefreshFurnitureList(ref Config.HousingItemList);
+                }
+                catch (Exception migrationException)
+                {
+                    PluginLog.Warning(migrationException, "HousingPos Renewed: skipped furniture configuration migration during startup.");
+                }
+
+                Config.Grouping = false;
+                // Persisting a migrated configuration is not required to construct
+                // the plugin. A filesystem/configuration write failure must not
+                // prevent the UI and remaining features from starting.
+                try
+                {
+                    Config.Save();
+                }
+                catch (Exception saveException)
+                {
+                    PluginLog.Warning(saveException, "HousingPos Renewed: configuration could not be saved during startup; continuing with the in-memory configuration.");
+                }
+
+                _localizer = new Localizer(Config.UILanguage);
+
+                Initialize();
+
+                CommandManager.AddHandler("/xhouse", new CommandInfo(CommandHandler)
+                {
+                    HelpMessage = "/xhouse - load housing item list."
+                });
+                Gui = new PluginUi(this);
+                ClientState.TerritoryChanged += TerritoryChanged;
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed failed during plugin initialization.");
+                Dispose();
+                throw;
+            }
         }
+
         public void Initialize()
         {
-            //Network.NetworkMessage += OnNetwork;
-            //UIFunc = Scanner.ScanText("E8 ?? ?? ?? ?? 89 77 04") + 5;
-            //LoadHousingFunc = Scanner.ScanText("48 8B 41 08 48 85 C0 74 09 48 8D 48 10");
-            LoadHousingFunc = Scanner.ScanText("48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA");
-            //LoadHouFurFunc = Interface.TargetModuleScanner.ScanText("48 8B FA 0F 97 C3") - 0xE;
-
-            //UIFuncHook = Hook.HookFromAddress<UIFuncDelegate>(
-            //    UIFunc,
-            //    new UIFuncDelegate(UIFuncDetour)
-            //);
+            // Furniture-list capture and the layout UI do not depend on the native
+            // preview hook, so keep those features available if a game update changes
+            // the housing-load signature.
             Condition.ConditionChange += OnConditionChange;
-            LoadHousingFuncHook = Hook.HookFromAddress<LoadHousingFuncDelegate>(
-                LoadHousingFunc,
-                new LoadHousingFuncDelegate(LoadHousingFuncDetour)
-            );
-            //UIFuncHook.Enable();
-            LoadHousingFuncHook.Enable();
-            //LoadHouFurFuncHook.Enable();
+
+            try
+            {
+                const string housingLoadSignature =
+                    "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA";
+
+                LoadHousingFunc = Scanner.ScanText(housingLoadSignature);
+                if (LoadHousingFunc == IntPtr.Zero)
+                    throw new InvalidOperationException("The current game client did not match the known housing-load signature.");
+
+                LoadHousingFuncHook = Hook.HookFromAddress<LoadHousingFuncDelegate>(
+                    LoadHousingFunc,
+                    new LoadHousingFuncDelegate(LoadHousingFuncDetour)
+                );
+                LoadHousingFuncHook.Enable();
+
+                PreviewHookAvailable = true;
+                PreviewHookStatus = "Housing preview hook installed.";
+                PluginLog.Info("HousingPos Renewed: housing preview hook installed.");
+            }
+            catch (Exception ex)
+            {
+                PreviewHookAvailable = false;
+                PreviewHookStatus = $"Housing preview is unavailable: {ex.Message}";
+                // Preview is optional. Do not turn a persistence failure while
+                // disabling it into a fatal plugin-construction failure.
+                Config.Previewing = false;
+
+                try
+                {
+                    if (LoadHousingFuncHook != null)
+                    {
+                        if (LoadHousingFuncHook.IsEnabled)
+                            LoadHousingFuncHook.Disable();
+                        LoadHousingFuncHook.Dispose();
+                        LoadHousingFuncHook = null;
+                    }
+                }
+                catch (Exception cleanupException)
+                {
+                    PluginLog.Error(cleanupException, "HousingPos Renewed: failed to clean up an incomplete preview hook.");
+                }
+
+                // Do not fail plugin loading because an optional native hook could
+                // not be installed. The UI, saved layouts, import/export, and
+                // furniture-list features remain usable.
+                PluginLog.Error(ex, "HousingPos Renewed: preview hook unavailable; plugin loaded with preview disabled.");
+            }
         }
 
 
         public void RefreshFurnitureList(ref List<HousingItem> FurnitureList)
         {
-            for(var i = 0; i < FurnitureList.Count; i++)
+            FurnitureList ??= new List<HousingItem>();
+            var furnitureSheet = Data.GetExcelSheet<HousingFurniture>();
+            if (furnitureSheet == null)
+                return;
+
+            for (var i = 0; i < FurnitureList.Count; i++)
             {
-                if(FurnitureList[i].ModelKey > 0 && FurnitureList[i].FurnitureKey == 0)
-                {
-                    FurnitureList[i].FurnitureKey = (uint)(FurnitureList[i].ModelKey + 0x30000);
-                    Nullable<HousingFurniture> furniture = Data.GetExcelSheet<HousingFurniture>().GetRow(FurnitureList[i].FurnitureKey);
-                    if (furniture == null) continue;
-                    FurnitureList[i].ModelKey = furniture.Value.ModelKey;
-                }
+                var item = FurnitureList[i];
+                if (item == null || item.ModelKey == 0 || item.FurnitureKey != 0)
+                    continue;
+
+                var furnitureKey = (uint)(item.ModelKey + 0x30000);
+                var furniture = furnitureSheet.GetRow(furnitureKey);
+                // Lumina's generated GetRow returns the row struct directly;
+                // a missing row is represented by the default row (RowId == 0).
+                if (furniture.RowId == 0)
+                    continue;
+
+                item.FurnitureKey = furnitureKey;
+                item.ModelKey = furniture.ModelKey;
             }
         }
 
@@ -191,7 +326,7 @@ namespace HousingPos
                 Config.HousingItemList = HousingItemList.ToList();
                 Config.HiddenScreenItemHistory = new List<int>();
                 var territoryTypeId = ClientState.TerritoryType;
-                Config.LocationId = territoryTypeId;
+                Config.LocationId = (int)territoryTypeId;
                 Config.Save();
             }
             else
@@ -220,7 +355,7 @@ namespace HousingPos
                     Config.HousingItemList = HousingItemList.ToList();
                     Config.HiddenScreenItemHistory = new List<int>();
                     var territoryTypeId = ClientState.TerritoryType;
-                    Config.LocationId = territoryTypeId;
+                    Config.LocationId = (int)territoryTypeId;
                     Config.Save();
                 }
                 else
@@ -391,7 +526,7 @@ namespace HousingPos
                 byte[] tmpArr = new byte[24];
                 Array.Copy(posArr, i, tmpArr, 0, 24);
                 PluginLog.Info($"{item.Name}:" + (BitConverter.ToString(tmpArr).Replace("-", " ")));
-                if (furniture.CustomTalk.RowId > 0 || furniture.Item.Value.Name.ToString().EndsWith("空白隔离墙"))
+                if (furniture.CustomTalk.RowId > 0 || furniture.Item.Value.Name.ToString().Contains("Partition", StringComparison.OrdinalIgnoreCase))
                 {
                     string talk = furniture.CustomTalk.Value.Name.ToString();
                     PluginLog.Info($"FurnitureTalk {furniture.Item.Value.Name}: {talk}");
@@ -419,7 +554,7 @@ namespace HousingPos
             }
             return this.LoadHousingFuncHook.Original(a1, a2);
         }
-        private void TerritoryChanged(ushort e)
+        private void TerritoryChanged(uint e)
         {
             Config.DrawScreen = false;
             Config.Save();
@@ -449,22 +584,7 @@ namespace HousingPos
             PluginLog.Error(detail_message == "" ? msg : detail_message);
             ChatGui.PrintError(msg);
         }
-        public void OnNetwork(IntPtr dataPtr, ushort opCode, uint sourceActorId, uint targetActorId, NetworkMessageDirection direction)
-        {
-            if (direction == NetworkMessageDirection.ZoneDown)
-            {
-                ushort[] filteredOutOpcodes = new ushort[] { 0x18B, 0x1C5, 0x2B5, 0x36B, 0x206, 0x3A2, 0x145, 0x1E9, 0x36B };
-                byte[] posArr = new byte[2416];
-                Marshal.Copy(dataPtr, posArr, 0, 12);
-                if (BitConverter.ToString(posArr).Replace("-", " ").StartsWith("FF FF FF FF FF FF FF FF"))
-                {
-                    if (filteredOutOpcodes.ToList().IndexOf(opCode) == -1)
-                        Log($"Receive likely yard opcode:0x{opCode:X}");
-                }
-                //if (filteredOutOpcodes.ToList().IndexOf(opCode) == -1)
-                //    Log($"Receive opcode:0x{opCode:X}");
-            }
-        }
+
     }
 
 }
