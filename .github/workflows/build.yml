@@ -46,14 +46,22 @@ jobs:
           Expand-Archive -Path "latest.zip" -DestinationPath $check -Force
           $dll = Join-Path $check "HousingPos.dll"
           $manifestPath = Join-Path $check "HousingPos.json"
+          $depsPath = Join-Path $check "HousingPos.deps.json"
           if (-not (Test-Path $dll)) { throw "Package is missing HousingPos.dll." }
           if (-not (Test-Path $manifestPath)) { throw "Package is missing HousingPos.json." }
+          if (-not (Test-Path $depsPath)) { throw "Package is missing HousingPos.deps.json." }
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
           if ($manifest.InternalName -ne "HousingPos") { throw "Unexpected InternalName: " + $manifest.InternalName }
           if ($manifest.AssemblyVersion -ne "1.4.4.0") { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion }
           if ([int]$manifest.DalamudApiLevel -ne 15) { throw "Unexpected DalamudApiLevel: " + $manifest.DalamudApiLevel }
+          $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
+          if ($assembly.Name -ne "HousingPos") { throw "Unexpected DLL assembly name: " + $assembly.Name }
+          if ($assembly.Version.ToString() -ne "1.4.4.0") { throw "DLL assembly version does not match the package manifest: " + $assembly.Version }
+          $deps = Get-Content $depsPath -Raw | ConvertFrom-Json
+          if ($deps.runtimeTarget.name -ne ".NETCoreApp,Version=v10.0") { throw "Unexpected runtime target: " + $deps.runtimeTarget.name }
+          Get-ChildItem $check -File | Select-Object Name, Length | Format-Table
           Get-Item "latest.zip" | Format-List Name, Length
-          Write-Host "Package manifest and required assembly verified."
+          Write-Host "Package DLL identity, assembly version, runtime target, and manifest verified."
       - name: Upload packaged plugin
         uses: actions/upload-artifact@v4
         with:
