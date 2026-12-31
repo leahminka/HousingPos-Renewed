@@ -94,7 +94,7 @@ public static class MaterialListService
 
             if (depth < MaxRecipeDepth && recipeSheet.TryGetValue(itemId, out var recipe))
             {
-                int resultCount = Math.Max(1, recipe.AmountResult);
+                int resultCount = Math.Max(1, (int)recipe.AmountResult);
                 int crafts = (int)Math.Ceiling(remaining / (double)resultCount);
 
                 foreach (var ingredient in GetIngredients(recipe))
