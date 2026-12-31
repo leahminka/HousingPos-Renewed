@@ -29,7 +29,7 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Latest maintenance update
 
-Version 1.5.8 adds a compact Dependencies dropdown linking to Artisan, DisPlace, and ReMakePlace. MakePlace is not listed as a dependency. Version 1.5.7 removed the GatherBuddy Reborn integration while retaining the native housing-material list and Artisan crafting-list integration. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
+Version 1.5.9 republishes the corrected Dependencies dropdown as a new version so existing installations can detect the update. Version 1.5.8 added a compact Dependencies dropdown linking to Artisan, DisPlace, and ReMakePlace. MakePlace is not listed as a dependency. Version 1.5.7 removed the GatherBuddy Reborn integration while retaining the native housing-material list and Artisan crafting-list integration. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
 
 ## Features
 
