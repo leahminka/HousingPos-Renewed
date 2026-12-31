@@ -33,7 +33,7 @@ namespace HousingPos
         public static IFramework Framework { get; private set; }
         public static ISigScanner SigScanner { get; private set; }
         // The plugin interface is supplied by Dalamud through constructor injection.
-        // Other services are populated explicitly with pluginInterface.Inject(this).
+        // All required services are supplied through constructor injection.
         public static IDalamudPluginInterface Interface { get; private set; }
         public static IGameGui GameGui { get; private set; }
         public static IChatGui ChatGui { get; private set; }
@@ -41,7 +41,6 @@ namespace HousingPos
         public static IObjectTable ObjectTable { get; private set; }
         public static IPlayerState PlayerState { get; private set; }
         public static IDataManager Data { get; private set; }
-        [PluginService]
         public static ISigScanner Scanner { get; private set; }
         public static IGameInteropProvider Hook { get; private set; }
         public static IPluginLog PluginLog { get; private set; }
@@ -138,7 +137,7 @@ namespace HousingPos
             try
             {
                 // Use Dalamud's documented constructor-injection path. Avoid relying on
-                manual injection of PluginService attributes into this plugin instance.
+                // manual injection of PluginService attributes into this plugin instance.
                 Interface = pluginInterface ?? throw new ArgumentNullException(nameof(pluginInterface));
                 CommandManager = commandManager ?? throw new ArgumentNullException(nameof(commandManager));
                 Framework = framework ?? throw new ArgumentNullException(nameof(framework));
