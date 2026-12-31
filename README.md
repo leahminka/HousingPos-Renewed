@@ -31,7 +31,7 @@ After the first tagged release has been published, add this repository URL in-ga
 https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/renewed/english-and-build/pluginmaster.json
 ```
 
-Open `/xlsettings`, go to **Experimental**, paste the URL into **Custom Plugin Repositories**, save, and refresh or reopen the plugin installer. The build workflow publishes a release package when a version tag such as `v1.4.0` is pushed.
+Open `/xlsettings`, go to **Experimental**, paste the URL into **Custom Plugin Repositories**, save, and refresh or reopen the plugin installer. The build workflow publishes a release package for an explicitly tagged version. The current verified release is listed on the [Releases page](https://github.com/leahminka/HousingPos-Renewed/releases).
 
 ## Basic workflow
 
