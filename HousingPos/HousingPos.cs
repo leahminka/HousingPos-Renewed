@@ -25,7 +25,7 @@ namespace HousingPos
 
     public class HousingPos : IDalamudPlugin
     {
-        public string Name => "HousingPos";
+        public string Name => "HousingPos Renewed";
         public PluginUi Gui { get; private set; }
         public Configuration Config { get; private set; }
         public OpcodeDefinition Opcode { get; private set; }
@@ -391,7 +391,7 @@ namespace HousingPos
                 byte[] tmpArr = new byte[24];
                 Array.Copy(posArr, i, tmpArr, 0, 24);
                 PluginLog.Info($"{item.Name}:" + (BitConverter.ToString(tmpArr).Replace("-", " ")));
-                if (furniture.CustomTalk.RowId > 0 || furniture.Item.Value.Name.ToString().EndsWith("空白隔离墙"))
+                if (furniture.CustomTalk.RowId > 0 || furniture.Item.Value.Name.ToString().Contains("Partition", StringComparison.OrdinalIgnoreCase))
                 {
                     string talk = furniture.CustomTalk.Value.Name.ToString();
                     PluginLog.Info($"FurnitureTalk {furniture.Item.Value.Name}: {talk}");
