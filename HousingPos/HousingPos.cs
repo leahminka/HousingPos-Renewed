@@ -223,7 +223,7 @@ namespace HousingPos
                     Config.HousingItemList = HousingItemList.ToList();
                     Config.HiddenScreenItemHistory = new List<int>();
                     var territoryTypeId = ClientState.TerritoryType;
-                    Config.LocationId = territoryTypeId;
+                    Config.LocationId = (int)territoryTypeId;
                     Config.Save();
                 }
                 else
