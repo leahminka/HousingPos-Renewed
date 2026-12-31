@@ -23,6 +23,16 @@ For in-game use, install the packaged plugin through a Dalamud plugin repository
 
 Use `/xhouse` in-game to open the plugin window.
 
+## Install through a custom Dalamud repository
+
+After the first tagged release has been published, add this repository URL in-game:
+
+```
+https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/renewed/english-and-build/pluginmaster.json
+```
+
+Open `/xlsettings`, go to **Experimental**, paste the URL into **Custom Plugin Repositories**, save, and refresh or reopen the plugin installer. The build workflow publishes a release package when a version tag such as `v1.4.0` is pushed.
+
 ## Basic workflow
 
 1. Open the housing furnishing interface and allow HousingPos to read the furniture list.
