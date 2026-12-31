@@ -46,6 +46,12 @@ namespace HousingPos.Gui
                     status = "Material list refreshed from the current layout.";
                 }
                 ImGui.SameLine();
+                if (ImGui.SmallButton("Artisan"))
+                {
+                    var artisanResult = MaterialListService.Build(Config.MaterialListItems);
+                    CreateArtisanList(artisanResult);
+                }
+                ImGui.SameLine();
                 if (ImGui.SmallButton("Clear"))
                 {
                     Config.MaterialListItems.Clear();
@@ -61,7 +67,7 @@ namespace HousingPos.Gui
                 }
                 else
                 {
-                    ImGui.Text($"Items: {result.Entries.Count}   Outstanding: {result.Entries.Count(x => x.Remaining > 0)}");
+                    ImGui.Text($"Items: {result.Entries.Count}   Remaining: {result.Entries.Sum(x => x.Remaining)}");
                     if (ImGui.BeginTable("##HousingPosPersistentMaterials", 5,
                         ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
                     {
@@ -88,11 +94,6 @@ namespace HousingPos.Gui
                     }
                 }
 
-                if (ImGui.Button("Import crafting list to Artisan"))
-                    CreateArtisanList(result);
-                ImGui.SameLine();
-                if (ImGui.Button("Send gathering materials to GBR"))
-                    SendGatheringMaterialsToGbr(result);
                 if (!string.IsNullOrWhiteSpace(status))
                     ImGui.TextWrapped(status);
             }
@@ -120,30 +121,6 @@ namespace HousingPos.Gui
             {
                 status = $"Artisan is unavailable or rejected the list: {ex.Message}";
                 HousingPos.PluginLog.Error(ex, "HousingPos: Artisan IPC failed.");
-            }
-        }
-
-        private void SendGatheringMaterialsToGbr(MaterialListResult result)
-        {
-            try
-            {
-                if (result.GatheringMaterials.Count == 0)
-                {
-                    status = "No outstanding gathering materials were identified in the saved list.";
-                    return;
-                }
-
-                var add = HousingPos.Interface.GetIpcSubscriber<string, System.Collections.Generic.Dictionary<uint, int>, bool, int>(
-                    "GatherBuddyReborn.Crafting.AddMaterialsToList");
-                var count = add.InvokeFunc("HousingPos - Current Layout", result.GatheringMaterials, true);
-                status = count > 0
-                    ? $"Sent {count} gathering entries to GatherBuddy Reborn. Enable the list in GBR before gathering."
-                    : "GBR did not accept any of the identified gathering materials.";
-            }
-            catch (Exception ex)
-            {
-                status = $"GatherBuddy Reborn is unavailable or rejected the list: {ex.Message}";
-                HousingPos.PluginLog.Error(ex, "HousingPos: GatherBuddy Reborn IPC failed.");
             }
         }
 
