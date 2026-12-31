@@ -4,9 +4,9 @@
     "Name": "HousingPos Renewed",
     "Punchline": "Save, share, and preview FFXIV housing layouts.",
     "Description": "Read housing furniture lists, save and restore layouts, organize furniture groups, draw layout markers, and preview decoration plans locally. Preview mode intercepts the client-side housing load and does not submit permanent furniture placements to the game server.",
-    "Changelog": "v1.4.8: Includes cloud import categories, filters, and Oldest/Newest/A-Z/Z-A sorting.",
+    "Changelog": "v1.4.9: Republishes cloud import categories, filters, and Oldest/Newest/A-Z/Z-A sorting with a fresh versioned build.",
     "InternalName": "HousingPos",
-    "AssemblyVersion": "1.4.8.0",
+    "AssemblyVersion": "1.4.9.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -14,7 +14,7 @@
     "DownloadLinkUpdate": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
     "DownloadLinkTesting": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/master/images/icon.png",
-    "LastUpdate": 1798707420,
+    "LastUpdate": 1798707917,
     "IsHide": false,
     "IsTestingExclusive": false
   }
