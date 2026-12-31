@@ -1,10 +1,10 @@
 {
-    "Author": "Bluefissure",
-    "Name": "HousingPos",
-    "Description": "Automatically save/load the positions of housing furnitures.",
-    "InternalName": "HousingPos",
-    "ApplicableVersion": "any",
-    "RepoUrl": "https://github.com/Bluefissure/HousingPos",
-    "Tags": ["bluefissure", "housing"],
-    "Punchline": "A housing tool"
+  "Author": "HousingPos Renewed contributors",
+  "Name": "HousingPos Renewed",
+  "Description": "Save, load, share, and preview FFXIV housing furniture layouts.",
+  "InternalName": "HousingPos",
+  "ApplicableVersion": "any",
+  "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
+  "Tags": ["housing", "furniture", "layout", "preview"],
+  "Punchline": "Save, share, and preview housing layouts."
 }
