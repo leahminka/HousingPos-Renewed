@@ -824,7 +824,12 @@ namespace HousingPos.Gui
 
             var sortButtonWidth = Math.Min(92f, Math.Max(68f, ImGui.GetColumnWidth() - ImGui.GetStyle().ItemSpacing.X));
             ImGui.SetNextItemWidth(sortButtonWidth);
-            if (ImGui.Button("Sort", new Vector2(sortButtonWidth, 0)))
+            ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.07f, 0.07f, 0.07f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.16f, 0.16f, 0.16f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(0.22f, 0.22f, 0.22f, 1.0f));
+            bool openSortMenu = ImGui.Button("Sort", new Vector2(sortButtonWidth, 0));
+            ImGui.PopStyleColor(3);
+            if (openSortMenu)
                 ImGui.OpenPopup("##CloudSortPopup");
             if (ImGui.BeginPopup("##CloudSortPopup"))
             {
