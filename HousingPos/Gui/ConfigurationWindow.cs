@@ -855,7 +855,7 @@ namespace HousingPos.Gui
                 1 => filtered.OrderBy(entry => entry.Map.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase),
                 2 => filtered.OrderByDescending(entry => entry.Map.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase),
                 3 => filtered.OrderBy(entry => GetHouseSizeOrder(entry.Map.HouseSize)),
-                4 => filtered.OrderBy(entry => GetHouseSizeOrder(entry.Map.HouseSize) == int.MaxValue ? -1 : -GetHouseSizeOrder(entry.Map.HouseSize)),
+                4 => filtered.OrderByDescending(entry => GetHouseSizeOrder(entry.Map.HouseSize) == int.MaxValue ? int.MinValue : GetHouseSizeOrder(entry.Map.HouseSize)),
                 _ => filtered
             };
 
