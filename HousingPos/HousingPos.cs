@@ -59,6 +59,8 @@ namespace HousingPos
         public static ITextureProvider Tex { get; private set; } = null!;
         [PluginService]
         public static ICondition Condition { get; private set; } = null!;
+        [PluginService]
+        public static IGameInventory GameInventory { get; private set; } = null!;
 
         private Localizer _localizer;
 
@@ -141,7 +143,7 @@ namespace HousingPos
                     SigScanner == null || GameGui == null || ChatGui == null ||
                     ClientState == null || ObjectTable == null || PlayerState == null ||
                     Data == null || Hook == null || PluginLog == null || Tex == null ||
-                    Condition == null)
+                    Condition == null || GameInventory == null)
                 {
                     throw new InvalidOperationException("Dalamud did not populate all required HousingPos plugin services.");
                 }
