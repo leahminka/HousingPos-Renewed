@@ -1047,12 +1047,12 @@ namespace HousingPos.Gui
             bool isUnknown = GetCloudCategory(locationText) == null;
 
             ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
-            ImGui.TextUnformatted(locationText);
+            // Emphasize the existing location/category indicator itself. Do not
+            // append a second warning label or recolor the layout name/whole row.
             if (isUnknown)
-            {
-                ImGui.SameLine();
-                ImGui.TextColored(new Vector4(1.0f, 0.30f, 0.30f, 1.0f), "[Unknown]");
-            }
+                ImGui.TextColored(new Vector4(1.0f, 0.30f, 0.30f, 1.0f), locationText);
+            else
+                ImGui.TextUnformatted(locationText);
             ImGui.NextColumn();
             ImGui.Text($"{cloudMap.Tags}"); ImGui.NextColumn();
             if (ImGui.Button(_localizer.Localize("Import") + "##" + uniqueId))
