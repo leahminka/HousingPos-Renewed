@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using Dalamud.Plugin;
 using Dalamud.Game.Command;
-using Dalamud.Game.Network;
 using Dalamud.Game.Gui;
 using Lumina.Excel.Sheets;
 using HousingPos.Objects;
@@ -449,22 +448,7 @@ namespace HousingPos
             PluginLog.Error(detail_message == "" ? msg : detail_message);
             ChatGui.PrintError(msg);
         }
-        public void OnNetwork(IntPtr dataPtr, ushort opCode, uint sourceActorId, uint targetActorId, NetworkMessageDirection direction)
-        {
-            if (direction == NetworkMessageDirection.ZoneDown)
-            {
-                ushort[] filteredOutOpcodes = new ushort[] { 0x18B, 0x1C5, 0x2B5, 0x36B, 0x206, 0x3A2, 0x145, 0x1E9, 0x36B };
-                byte[] posArr = new byte[2416];
-                Marshal.Copy(dataPtr, posArr, 0, 12);
-                if (BitConverter.ToString(posArr).Replace("-", " ").StartsWith("FF FF FF FF FF FF FF FF"))
-                {
-                    if (filteredOutOpcodes.ToList().IndexOf(opCode) == -1)
-                        Log($"Receive likely yard opcode:0x{opCode:X}");
-                }
-                //if (filteredOutOpcodes.ToList().IndexOf(opCode) == -1)
-                //    Log($"Receive opcode:0x{opCode:X}");
-            }
-        }
+
     }
 
 }
