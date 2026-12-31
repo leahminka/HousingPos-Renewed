@@ -50,7 +50,7 @@ jobs:
           if (-not (Test-Path $manifestPath)) { throw "Package is missing HousingPos.json." }
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
           if ($manifest.InternalName -ne "HousingPos") { throw "Unexpected InternalName: " + $manifest.InternalName }
-          if ($manifest.AssemblyVersion -ne "1.4.3.0") { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion }
+          if ($manifest.AssemblyVersion -ne "1.4.4.0") { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion }
           if ([int]$manifest.DalamudApiLevel -ne 15) { throw "Unexpected DalamudApiLevel: " + $manifest.DalamudApiLevel }
           Get-Item "latest.zip" | Format-List Name, Length
           Write-Host "Package manifest and required assembly verified."
@@ -65,8 +65,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/') || (github.ref == 'refs/heads/renewed/english-and-build' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.4.3' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.4.4' }}
           target_commitish: ${{ github.sha }}
-          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.4.3' }}
+          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/') && github.ref_name || 'v1.4.4' }}
           files: latest.zip
           generate_release_notes: true
