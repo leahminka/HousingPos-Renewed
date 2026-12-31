@@ -66,7 +66,7 @@ HousingPos Renewed is a Dalamud plugin targeting API level 15. It requires a com
 ## Credits
 
 - **Original author:** [Bluefissure](https://github.com/Bluefissure/HousingPos)
-- **Maintainer:** leahminka
+- **Maintainer:** [leahminka](https://github.com/leahminka)
 - **Optional placement integration:** [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin)
 - **Cloud backend project:** [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos)
 
