@@ -385,7 +385,7 @@ namespace HousingPos.Gui
                     LoadChocoboSave(str);
                 }
             }
-            ImGui.SameLine(ImGui.GetColumnWidth() - 80);
+            ImGui.NewLine();
             if (ImGui.Button("Create List")) ImGui.OpenPopup("##HousingPosMaterialList");
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
