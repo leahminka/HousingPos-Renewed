@@ -5,9 +5,9 @@ using System.Runtime.Versioning;
 [assembly: AssemblyTitle("HousingPos Renewed")]
 [assembly: AssemblyDescription("Save, load, share, and preview FFXIV housing furniture layouts.")]
 [assembly: AssemblyConfiguration("")]
-[assembly: AssemblyCompany("HousingPos Renewed contributors")]
+[assembly: AssemblyCompany("leahminka")]
 [assembly: AssemblyProduct("HousingPos Renewed")]
-[assembly: AssemblyCopyright("Copyright © Bluefissure 2024; HousingPos Renewed contributors.")]
+[assembly: AssemblyCopyright("Copyright © Bluefissure 2024; leahminka (HousingPos Renewed).")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
