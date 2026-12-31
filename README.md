@@ -29,13 +29,14 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Latest maintenance update
 
-Version 1.5.2 fixes a guarded Z-coordinate editing issue and updates the secondary documentation to use `/hous` and the current `master` custom repository URL.
+Version 1.5.3 classifies Private Chambers as Small and adds MakePlace-compatible `.json` file export through the existing Export button dropdown.
 
 ## Features
 
 - Read the furniture list from a house where your character has decorating permission.
 - Copy furniture lists for shopping and planning.
 - Export and import complete furniture position presets.
+- Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**.
 - Save and restore furniture positions.
 - Organize furniture into groups and maintain child-item positions relative to a group's base item.
 - Draw furniture markers on screen and adjust furniture coordinates.
