@@ -87,22 +87,34 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Checkbox("##hideTooltipsOnOff", ref Config.ShowTooltips)) Config.Save();
 
-            bool preview = Config.Previewing;
-            if (ImGui.Checkbox(_localizer.Localize("Preview"), ref preview))
+            if (!Plugin.PreviewHookAvailable)
             {
-                var currentTerritory = HousingPos.ClientState.TerritoryType;
-                if (preview) Config.Previewing = preview;
-                if (!preview)
-                {
-                    if (currentTerritory != Plugin.PreviewTerritory)
-                        Config.Previewing = preview;
-                    else
-                        Plugin.Log(_localizer.Localize("Exit your house to disable preview."));
-                }
-                Config.Save();
+                bool unavailablePreview = false;
+                ImGui.BeginDisabled();
+                ImGui.Checkbox(_localizer.Localize("Preview"), ref unavailablePreview);
+                ImGui.EndDisabled();
+                if (ImGui.IsItemHovered())
+                    ImGui.SetTooltip(Plugin.PreviewHookStatus);
             }
-            if (Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip(_localizer.Localize("Preview the current decoration plan when entering house."));
+            else
+            {
+                bool preview = Config.Previewing;
+                if (ImGui.Checkbox(_localizer.Localize("Preview"), ref preview))
+                {
+                    var currentTerritory = HousingPos.ClientState.TerritoryType;
+                    if (preview) Config.Previewing = preview;
+                    if (!preview)
+                    {
+                        if (currentTerritory != Plugin.PreviewTerritory)
+                            Config.Previewing = preview;
+                        else
+                            Plugin.Log(_localizer.Localize("Exit your house to disable preview."));
+                    }
+                    Config.Save();
+                }
+                if (Config.ShowTooltips && ImGui.IsItemHovered())
+                    ImGui.SetTooltip(_localizer.Localize("Preview the current decoration plan when entering house."));
+            }
 
             if (ImGui.Checkbox(_localizer.Localize("BDTH"), ref Config.BDTH)) Config.Save();
             if (Config.ShowTooltips && ImGui.IsItemHovered())
