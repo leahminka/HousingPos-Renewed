@@ -10,7 +10,6 @@ using System.Runtime.InteropServices;
 using Dalamud.Game;
 using Dalamud.Hooking;
 using HousingPos.Gui;
-using Dalamud.IoC;
 using Dalamud.Game.ClientState;
 using Dalamud.Data;
 using Dalamud.Logging;
@@ -30,36 +29,23 @@ namespace HousingPos
         public OpcodeDefinition Opcode { get; private set; }
 
 
-        [PluginService]
         public static ICommandManager CommandManager { get; private set; }
-        [PluginService]
         public static IFramework Framework { get; private set; }
-        [PluginService]
         public static ISigScanner SigScanner { get; private set; }
         // The plugin interface is supplied by Dalamud through constructor injection.
         // Other services are populated explicitly with pluginInterface.Inject(this).
         public static IDalamudPluginInterface Interface { get; private set; }
-        [PluginService]
         public static IGameGui GameGui { get; private set; }
-        [PluginService]
         public static IChatGui ChatGui { get; private set; }
-        [PluginService]
         public static IClientState ClientState { get; private set; }
-        [PluginService]
         public static IObjectTable ObjectTable { get; private set; }
-        [PluginService]
         public static IPlayerState PlayerState { get; private set; }
-        [PluginService]
         public static IDataManager Data { get; private set; }
         [PluginService]
         public static ISigScanner Scanner { get; private set; }
-        [PluginService]
         public static IGameInteropProvider Hook { get; private set; }
-        [PluginService]
         public static IPluginLog PluginLog { get; private set; }
-        [PluginService]
         public static ITextureProvider Tex { get; private set; }
-        [PluginService]
         public static ICondition Condition { get; private set; }
 
         private Localizer _localizer;
@@ -133,20 +119,41 @@ namespace HousingPos
             }
         }
 
-        public HousingPos(IDalamudPluginInterface pluginInterface)
+        public HousingPos(
+            IDalamudPluginInterface pluginInterface,
+            ICommandManager commandManager,
+            IFramework framework,
+            ISigScanner sigScanner,
+            IGameGui gameGui,
+            IChatGui chatGui,
+            IClientState clientState,
+            IObjectTable objectTable,
+            IPlayerState playerState,
+            IDataManager data,
+            IGameInteropProvider hook,
+            IPluginLog pluginLog,
+            ITextureProvider textureProvider,
+            ICondition condition)
         {
             try
             {
-                // Static [PluginService] properties are not populated automatically just
-                // because they are declared on the plugin class. Inject them before the
-                // first service access, and retain the constructor-injected interface.
+                // Use Dalamud's documented constructor-injection path. Avoid relying on
+                manual injection of PluginService attributes into this plugin instance.
                 Interface = pluginInterface ?? throw new ArgumentNullException(nameof(pluginInterface));
-                if (!pluginInterface.Inject(this))
-                    throw new InvalidOperationException("Dalamud service injection failed for HousingPos Renewed.");
-
-                if (CommandManager == null || Data == null || Scanner == null || Hook == null ||
-                    PluginLog == null || ClientState == null || Condition == null || ChatGui == null)
-                    throw new InvalidOperationException("One or more required Dalamud services were not injected. Check the plugin's Dalamud API compatibility.");
+                CommandManager = commandManager ?? throw new ArgumentNullException(nameof(commandManager));
+                Framework = framework ?? throw new ArgumentNullException(nameof(framework));
+                SigScanner = sigScanner ?? throw new ArgumentNullException(nameof(sigScanner));
+                Scanner = sigScanner;
+                GameGui = gameGui ?? throw new ArgumentNullException(nameof(gameGui));
+                ChatGui = chatGui ?? throw new ArgumentNullException(nameof(chatGui));
+                ClientState = clientState ?? throw new ArgumentNullException(nameof(clientState));
+                ObjectTable = objectTable ?? throw new ArgumentNullException(nameof(objectTable));
+                PlayerState = playerState ?? throw new ArgumentNullException(nameof(playerState));
+                Data = data ?? throw new ArgumentNullException(nameof(data));
+                Hook = hook ?? throw new ArgumentNullException(nameof(hook));
+                PluginLog = pluginLog ?? throw new ArgumentNullException(nameof(pluginLog));
+                Tex = textureProvider ?? throw new ArgumentNullException(nameof(textureProvider));
+                Condition = condition ?? throw new ArgumentNullException(nameof(condition));
 
                 Config = Interface.GetPluginConfig() as Configuration ?? new Configuration();
                 RefreshFurnitureList(ref Config.HousingItemList);
