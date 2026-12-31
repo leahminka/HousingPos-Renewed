@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("HousingPos Renewed contributors")]
 [assembly: AssemblyProduct("HousingPos Renewed")]
-[assembly: AssemblyCopyright("Copyright © original HousingPos contributors and authorized contributors.")]
+[assembly: AssemblyCopyright("Copyright © Bluefissure 2024; HousingPos Renewed contributors.")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
