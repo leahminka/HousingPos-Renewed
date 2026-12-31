@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
+using System.Runtime.Versioning;
 
 [assembly: AssemblyTitle("HousingPos Renewed")]
 [assembly: AssemblyDescription("Save, load, share, and preview FFXIV housing furniture layouts.")]
@@ -10,6 +11,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]
 
+[assembly: SupportedOSPlatform("windows7.0")]
 [assembly: ComVisible(false)]
 [assembly: Guid("479adea9-780a-4a8e-98a1-82c0399176e4")]
 [assembly: AssemblyVersion("1.4.0.0")]
