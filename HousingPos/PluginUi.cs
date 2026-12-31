@@ -22,6 +22,7 @@ namespace HousingPos
         private void Draw()
         {
             ConfigWindow.Draw();
+            MaterialListWindow.Visible = _plugin.Config.MaterialListVisible;
             MaterialListWindow.Draw();
         }
         private void OnOpenConfigUi()
