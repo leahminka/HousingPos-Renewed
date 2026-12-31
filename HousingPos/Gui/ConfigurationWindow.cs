@@ -521,6 +521,7 @@ namespace HousingPos.Gui
             {
                 if (result.BaseMaterials.Count == 0)
                 {
+                    ClearGatherBuddyHousingList();
                     materialListStatus = "No outstanding base components remain after recipe expansion and inventory checks.";
                     return;
                 }
@@ -531,16 +532,36 @@ namespace HousingPos.Gui
                 // intermediate crafted products; GBR filters out non-gatherables.
                 var addMaterials = HousingPos.Interface.GetIpcSubscriber<string, Dictionary<uint, int>, bool, int>("GatherBuddyReborn.Crafting.AddMaterialsToList");
                 var count = addMaterials.InvokeFunc("HousingPos - Current Layout", result.BaseMaterials, true);
-                materialListStatus = count > 0
-                    ? $"Created or refreshed the GatherBuddy Reborn list ({count} gatherable entries). Enable it in GBR before starting gathering."
-                    : "GatherBuddy Reborn did not recognize any remaining base components as gatherable. They may be vendor/quest items or unsupported materials.";
                 if (count > 0)
+                {
+                    materialListStatus = $"Created or refreshed the GatherBuddy Reborn list ({count} gatherable entries). Enable it in GBR before starting gathering.";
                     Plugin.Log(materialListStatus);
+                }
+                else
+                {
+                    ClearGatherBuddyHousingList();
+                    materialListStatus = "GatherBuddy Reborn did not recognize any remaining base components as gatherable. They may be vendor/quest items or unsupported materials.";
+                }
             }
             catch (Exception ex)
             {
                 materialListStatus = $"GatherBuddy Reborn is unavailable or rejected the list: {ex.Message}";
                 Plugin.LogError(materialListStatus, ex.ToString());
+            }
+        }
+
+        private static void ClearGatherBuddyHousingList()
+        {
+            try
+            {
+                // This IPC only deletes lists created through GatherBuddy Reborn's
+                // crafting IPC, so it will not remove a user-created gathering list.
+                HousingPos.Interface.GetIpcSubscriber<string, bool>("GatherBuddyReborn.Crafting.DeleteList")
+                    .InvokeFunc("HousingPos - Current Layout");
+            }
+            catch
+            {
+                // GBR may be unavailable or the list may not exist.
             }
         }
 
