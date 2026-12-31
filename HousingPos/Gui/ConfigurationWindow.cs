@@ -733,13 +733,13 @@ namespace HousingPos.Gui
 
             // Match complete housing-type words, not arbitrary substrings.
             // In particular, "Private Chambers" must not match "Private House".
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bApartment\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bApartment\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Apartment";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bCottage\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bCottage\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Small";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bMansion\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bMansion\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Large";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bHouse\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bHouse\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Medium";
 
             return null;
