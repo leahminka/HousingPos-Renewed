@@ -4,9 +4,9 @@
     "Name": "HousingPos Renewed",
     "Punchline": "Save, share, and preview FFXIV housing layouts.",
     "Description": "Read housing furniture lists, save and restore layouts, organize furniture groups, draw layout markers, and preview decoration plans locally. Preview mode intercepts the client-side housing load and does not submit permanent furniture placements to the game server.",
-    "Changelog": "v1.4.4: Restore the official Dalamud static PluginService initialization pattern; validate package identity and release output.",
+    "Changelog": "v1.4.5: Fix API 15 Lumina furniture-row handling and prevent configuration-save failures from aborting plugin startup; harden startup migration and package validation.",
     "InternalName": "HousingPos",
-    "AssemblyVersion": "1.4.4.0",
+    "AssemblyVersion": "1.4.5.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
@@ -14,7 +14,7 @@
     "DownloadLinkUpdate": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
     "DownloadLinkTesting": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/renewed/english-and-build/images/icon.png",
-    "LastUpdate": "1798701997",
+    "LastUpdate": "1798705000",
     "IsHide": false,
     "IsTestingExclusive": false
   }
