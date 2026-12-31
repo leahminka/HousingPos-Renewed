@@ -197,7 +197,6 @@ namespace HousingPos.Gui
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                 }
-                    Config.HousingItemList[Config.SelectedItemIndex].Z = Config.PlaceZ;
                 Config.Save();
             }
             ImGui.SameLine();
