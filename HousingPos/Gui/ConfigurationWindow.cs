@@ -405,7 +405,7 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
-            ImGui.SameLine(ImGui.GetColumnWidth() - 80);
+            ImGui.SameLine(ImGui.GetColumnWidth() - 72); // Keep a visible gap after Artisan Import.
             if (ImGui.Button(_localizer.Localize(Config.Grouping ? "Grouping" : "Group"))) 
             {
                 if (Config.Grouping)
