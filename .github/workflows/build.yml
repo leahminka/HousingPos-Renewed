@@ -70,11 +70,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.4.6' }}
           target_commitish: ${{ github.sha }}
-          name: HousingPos Renewed ${{ github.ref_name }}
+          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.4.6' }}
           files: latest.zip
           generate_release_notes: true
