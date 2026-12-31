@@ -54,7 +54,6 @@ namespace HousingPos.Gui
             if (ImGui.BeginChild("##SettingsRegion"))
             {
                 DrawGeneralSettings();
-                DrawMaterialListPopup();
                 DrawDependenciesPopup();
                 if (ImGui.BeginChild("##ItemListRegion"))
                 {
@@ -398,7 +397,12 @@ namespace HousingPos.Gui
                 }
             }
             ImGui.SameLine(ImGui.GetColumnWidth() - 260);
-            if (ImGui.Button("Create List")) ImGui.OpenPopup("##HousingPosMaterialList");
+            if (ImGui.Button("Create List"))
+            {
+                Config.MaterialListItems = JsonConvert.DeserializeObject<List<HousingItem>>(JsonConvert.SerializeObject(Config.HousingItemList)) ?? new List<HousingItem>();
+                Config.MaterialListVisible = true;
+                Config.Save();
+            }
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
             ImGui.SameLine(ImGui.GetColumnWidth() - 80);
@@ -1089,6 +1093,20 @@ namespace HousingPos.Gui
                 .Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
+        private static bool MatchesCloudSearch(CloudMap map, string query)
+        {
+            if (string.IsNullOrWhiteSpace(query)) return true;
+
+            var tags = map?.Tags ?? string.Empty;
+            var location = GetCloudLocationText(map);
+            var category = GetCloudCategory(location) ?? string.Empty;
+            var district = location;
+            var fields = new[] { tags, category, location, district };
+            var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            return terms.All(term => fields.Any(field =>
+                field.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
+        }
+
         private static readonly string[] CloudCategories = { "Apartment", "Small", "Medium", "Large" };
         private static readonly string[] CloudSortLabels = { "Oldest", "Newest", "A-Z", "Z-A" };
 
@@ -1156,9 +1174,7 @@ namespace HousingPos.Gui
                     category == null ||
                     string.Equals(category, ImportCategory, StringComparison.OrdinalIgnoreCase);
 
-                var tagSearchText = $"{map.Tags ?? string.Empty} {GetCloudLocationText(map)}";
-                var tagMatches = string.IsNullOrWhiteSpace(ImportTagSearch) ||
-                    tagSearchText.IndexOf(ImportTagSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+                var tagMatches = MatchesCloudSearch(map, ImportTagSearch);
                 return nameMatches && categoryMatches && tagMatches;
             }).ToList();
 
