@@ -27,6 +27,10 @@ namespace HousingPos.Gui
         public Configuration Config => Plugin.Config;
         private Localizer _localizer;
         private string CustomTag = string.Empty;
+        private string ImportNameSearch = string.Empty;
+        private string ImportTagSearch = string.Empty;
+        private string ImportCategory = "All categories";
+        private int ImportSortMode = 0;
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
@@ -772,8 +776,94 @@ namespace HousingPos.Gui
             }
             ImGui.NextColumn();
         }
+        private static IEnumerable<string> GetCloudTags(CloudMap map)
+        {
+            return (map?.Tags ?? string.Empty)
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(tag => tag.Trim())
+                .Where(tag => tag.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase);
+        }
+
+        private static int GetHouseSizeOrder(string houseSize)
+        {
+            if (string.IsNullOrWhiteSpace(houseSize)) return int.MaxValue;
+            return houseSize.Trim().ToLowerInvariant() switch
+            {
+                "small" or "s" => 0,
+                "medium" or "m" => 1,
+                "large" or "mansion" or "l" => 2,
+                _ => int.MaxValue
+            };
+        }
+
         private void DrawImportList()
         {
+            var maps = Config.CloudMap
+                .Select((map, index) => new { Map = map, Index = index })
+                .Where(entry => entry.Map != null)
+                .ToList();
+
+            var categories = maps
+                .SelectMany(entry => GetCloudTags(entry.Map))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            ImGui.TextUnformatted("Search name:");
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputText("##CloudNameSearch", ref ImportNameSearch, 128);
+
+            ImGui.TextUnformatted("Category:");
+            if (ImGui.BeginCombo("##CloudCategory", ImportCategory))
+            {
+                if (ImGui.Selectable("All categories", ImportCategory == "All categories"))
+                    ImportCategory = "All categories";
+                foreach (var category in categories)
+                {
+                    if (ImGui.Selectable(category, string.Equals(ImportCategory, category, StringComparison.OrdinalIgnoreCase)))
+                        ImportCategory = category;
+                }
+                ImGui.EndCombo();
+            }
+
+            ImGui.TextUnformatted("Search tags:");
+            ImGui.SetNextItemWidth(-1);
+            ImGui.InputText("##CloudTagSearch", ref ImportTagSearch, 128);
+
+            ImGui.TextUnformatted("Sort:");
+            ImGui.SameLine();
+            string[] sortLabels = { "Default order", "Name (A-Z)", "Name (Z-A)", "House size (Small to Large)", "House size (Large to Small)" };
+            ImGui.SetNextItemWidth(-1);
+            ImGui.Combo("##CloudSort", ref ImportSortMode, sortLabels, sortLabels.Length);
+
+            var filtered = maps.Where(entry =>
+            {
+                var map = entry.Map;
+                var nameMatches = string.IsNullOrWhiteSpace(ImportNameSearch) ||
+                    (map.Name ?? string.Empty).IndexOf(ImportNameSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+                var tags = GetCloudTags(map).ToList();
+                var categoryMatches = ImportCategory == "All categories" ||
+                    tags.Any(tag => string.Equals(tag, ImportCategory, StringComparison.OrdinalIgnoreCase));
+                var tagMatches = string.IsNullOrWhiteSpace(ImportTagSearch) ||
+                    (map.Tags ?? string.Empty).IndexOf(ImportTagSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+                return nameMatches && categoryMatches && tagMatches;
+            });
+
+            filtered = ImportSortMode switch
+            {
+                1 => filtered.OrderBy(entry => entry.Map.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+                2 => filtered.OrderByDescending(entry => entry.Map.Name ?? string.Empty, StringComparer.OrdinalIgnoreCase),
+                3 => filtered.OrderBy(entry => GetHouseSizeOrder(entry.Map.HouseSize)),
+                4 => filtered.OrderBy(entry => GetHouseSizeOrder(entry.Map.HouseSize) == int.MaxValue ? -1 : -GetHouseSizeOrder(entry.Map.HouseSize)),
+                _ => filtered
+            };
+
+            var resultList = filtered.ToList();
+            ImGui.Text($"Showing {resultList.Count} of {maps.Count} layouts");
+            if (ImportSortMode >= 3 && resultList.All(entry => GetHouseSizeOrder(entry.Map.HouseSize) == int.MaxValue))
+                ImGui.TextDisabled("House-size metadata is not available in the current cloud listing.");
+
             int columns = 4;
             ImGui.Columns(columns, "CloudItemsList", true);
             ImGui.Separator();
@@ -782,13 +872,10 @@ namespace HousingPos.Gui
             ImGui.Text(_localizer.Localize("Tags")); ImGui.NextColumn();
             ImGui.Text(_localizer.Localize("Import")); ImGui.NextColumn();
             ImGui.Separator();
-            for (int i = 0; i < Config.CloudMap.Count(); i++)
+            foreach (var entry in resultList)
             {
-                if (Config.CloudMap[i] != null)
-                {
-                    DrawImportRow(i, Config.CloudMap[i]);
-                    ImGui.Separator();
-                }
+                DrawImportRow(entry.Index, entry.Map);
+                ImGui.Separator();
             }
             ImGui.Columns(1);
         }
@@ -1020,6 +1107,14 @@ namespace HousingPos.Gui
                 if (CanImport && ImGui.BeginChild("##ImportCloud"))
                 {
                     DrawImportList();
+                    if (ImGui.Button("Clear filters"))
+                    {
+                        ImportNameSearch = string.Empty;
+                        ImportTagSearch = string.Empty;
+                        ImportCategory = "All categories";
+                        ImportSortMode = 0;
+                    }
+                    ImGui.SameLine();
                     if (ImGui.Button(_localizer.Localize("Cancel")))
                     {
                         CanImport = false;
