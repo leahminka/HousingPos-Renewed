@@ -29,7 +29,7 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Latest maintenance update
 
-Version 1.5.5 improves the cloud layout browser, preview guidance, material-list resizing, clipboard import feedback, and GatherBuddy Reborn base-material handoff. Version 1.5.4 introduced the native housing-material shopping list and optional Artisan and GatherBuddy Reborn integrations. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
+Version 1.5.7 removes the GatherBuddy Reborn integration, keeps the native housing-material list and Artisan crafting-list integration, and adds an Artisan installation dropdown. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
 
 ## Features
 
@@ -38,7 +38,7 @@ Version 1.5.5 improves the cloud layout browser, preview guidance, material-list
 - Export and import complete furniture position presets.
 - Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**.
 - Create a native material shopping list with consolidated furniture requirements, recipe expansion, and inventory counts.
-- Send crafting recipes to Artisan and recursively expanded base components to GatherBuddy Reborn, which filters to supported gatherables.
+- Send crafting recipes to Artisan through its optional IPC integration.
 - Save and restore furniture positions.
 - Organize furniture into groups and maintain child-item positions relative to a group's base item.
 - Draw furniture markers on screen and adjust furniture coordinates.
