@@ -25,16 +25,14 @@ namespace HousingPos.Gui
     {
 
         public Configuration Config => Plugin.Config;
-        private readonly string[] _languageList;
-        private int _selectedLanguage;
         private Localizer _localizer;
         private string CustomTag = string.Empty;
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
         {
-            _localizer = new Localizer(Config.UILanguage);
-            _languageList = new string[] { "en", "zh" };
+            _localizer = new Localizer("en");
+            Config.UILanguage = "en";
         }
 
         protected override void DrawUi()
@@ -82,18 +80,7 @@ namespace HousingPos.Gui
         #region Basic UI
         private void DrawGeneralSettings()
         {
-            ImGui.TextUnformatted(_localizer.Localize("Language:"));
-            if (Plugin.Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip(_localizer.Localize("Change the UI Language."));
-            ImGui.SameLine();
-            ImGui.SetNextItemWidth(200);
-            if (ImGui.Combo("##hideLangSetting", ref _selectedLanguage, _languageList, _languageList.Length))
-            {
-                Config.UILanguage = _languageList[_selectedLanguage];
-                _localizer.Language = Config.UILanguage;
-                Config.Tags.Clear();
-                Config.Save();
-            }
+            ImGui.TextUnformatted("HousingPos Renewed");
             ImGui.SameLine(ImGui.GetColumnWidth() - 80);
             ImGui.TextUnformatted(_localizer.Localize("Tooltips"));
             ImGui.AlignTextToFramePadding();
