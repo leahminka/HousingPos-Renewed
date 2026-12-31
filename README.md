@@ -95,3 +95,6 @@ The repository includes a GitHub Actions workflow to build the project on pushes
 - Original project: [Bluefissure/HousingPos](https://github.com/Bluefissure/HousingPos)
 
 Maintainer: **leahminka**. Original author: **Bluefissure**. This continuation is maintained and redistributed with permission from the original author. That permission is specific to this project and should not be treated as a general license for unrelated reuse.
+
+
+<!-- [release] Publish HousingPos Renewed v1.4.5 cloud browser improvements -->
