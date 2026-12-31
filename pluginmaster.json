@@ -4,7 +4,7 @@
     "Name": "HousingPos Renewed",
     "Punchline": "Save, share, and preview FFXIV housing layouts.",
     "Description": "Read housing furniture lists, save and restore layouts, organize furniture groups, draw layout markers, and preview decoration plans locally. Preview mode intercepts the client-side housing load and does not submit permanent furniture placements to the game server.",
-    "Changelog": "v1.5.5: Adds a native housing material list with inventory counts, Artisan crafting-list handoff, and GatherBuddy Reborn gathering-list handoff.",
+    "Changelog": "v1.5.5: Restores the original Grouping placement, adds size and district search improvements, fixes empty clipboard imports, clarifies Preview behavior, makes the material list resizable, and sends expanded base components to GatherBuddy Reborn.",
     "InternalName": "HousingPos",
     "AssemblyVersion": "1.5.5.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
