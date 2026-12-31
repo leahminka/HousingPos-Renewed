@@ -29,7 +29,7 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Latest maintenance update
 
-Version 1.5.4 adds a native housing-material shopping list, inventory counts, and optional Artisan and GatherBuddy Reborn integrations. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
+Version 1.5.5 improves the cloud layout browser, preview guidance, material-list resizing, clipboard import feedback, and GatherBuddy Reborn base-material handoff. Version 1.5.4 introduced the native housing-material shopping list and optional Artisan and GatherBuddy Reborn integrations. Version 1.5.3 added Private Chambers classification and MakePlace-compatible `.json` export.
 
 ## Features
 
@@ -38,14 +38,14 @@ Version 1.5.4 adds a native housing-material shopping list, inventory counts, an
 - Export and import complete furniture position presets.
 - Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**.
 - Create a native material shopping list with consolidated furniture requirements, recipe expansion, and inventory counts.
-- Send crafting recipes to Artisan and recognized gathering materials to GatherBuddy Reborn through optional IPC integrations.
+- Send crafting recipes to Artisan and recursively expanded base components to GatherBuddy Reborn, which filters to supported gatherables.
 - Save and restore furniture positions.
 - Organize furniture into groups and maintain child-item positions relative to a group's base item.
 - Draw furniture markers on screen and adjust furniture coordinates.
 - Preview a proposed arrangement locally through the client-side housing-load hook.
 - Browse and import layouts from a compatible HousingPos cloud service.
-- Search cloud layouts by name and tag.
-- Filter cloud layouts by the fixed categories **Apartment**, **Small**, **Medium**, and **Large**.
+- Search cloud layouts by name and tag, including housing district names in the location field.
+- Filter cloud layouts by **Size**: **All**, **Apartment**, **Small**, **Medium**, and **Large**; Unknown layouts remain visible.
 - Sort cloud layouts by **Oldest**, **Newest**, **A-Z**, or **Z-A**.
 
 ## Basic usage
@@ -54,7 +54,7 @@ Open HousingPos Renewed with `/hous` while inside a house where you have decorat
 
 ## Preview
 
-Preview lets you view a saved layout locally. Enable **Preview**, leave the house, and enter it again. To stop previewing, leave the house and disable **Preview**.
+Preview lets you view a saved layout locally. Enable **Preview**, leave the house, and enter it again. Preview remains active while enabled; leave the house and disable **Preview** to restore your original house.
 
 Preview is local to your game client. It does not change the actual house or show the preview to other players. Availability depends on the current game version and the plugin's housing-load hook.
 
@@ -83,3 +83,5 @@ HousingPos Renewed is a community-maintained continuation of the original Housin
 <!-- [release] Publish HousingPos Renewed v1.5.2 audit fixes -->
 
 <!-- [release] Publish HousingPos Renewed v1.5.3 -->
+
+<!-- [release] Publish HousingPos Renewed v1.5.5 -->

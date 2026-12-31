@@ -21,7 +21,11 @@ public sealed class MaterialListEntry
 public sealed class MaterialListResult
 {
     public List<MaterialListEntry> Entries { get; } = new();
+    // All outstanding leaf components after recursively expanding craftable items.
+    // GatherBuddy Reborn filters this set to the gatherables it actually supports.
+    public Dictionary<uint, int> BaseMaterials { get; } = new();
     public Dictionary<uint, int> GatheringMaterials { get; } = new();
+    public List<uint> AmbiguousRecipeItemIds { get; } = new();
     public uint[] RecipeIds { get; set; } = Array.Empty<uint>();
     public int[] CraftCounts { get; set; } = Array.Empty<int>();
 }
@@ -31,6 +35,7 @@ public static class MaterialListService
     private const int MaxRecipeDepth = 12;
     private static Dictionary<uint, Recipe>? recipeByResult;
     private static HashSet<uint>? gatheringItemIds;
+    private static readonly HashSet<uint> ambiguousRecipeOutputIds = new();
 
     public static MaterialListResult Build(IReadOnlyList<HousingItem> housingItems)
     {
@@ -86,18 +91,26 @@ public static class MaterialListService
                     ItemId = itemId,
                     Name = GetItemName(itemId),
                     Source = recipeSheet.ContainsKey(itemId)
-                        ? "Crafted (Artisan)"
+                        ? (ambiguousRecipeOutputIds.Contains(itemId) ? "Crafted (multiple recipes)" : "Crafted (Artisan)")
                         : gatherables.Contains(itemId) ? "Gathered (GBR)" : "Vendor / quest / other"
                 };
                 mutableEntries[itemId] = entry;
             }
+
+            if (ambiguousRecipeOutputIds.Contains(itemId) && !result.AmbiguousRecipeItemIds.Contains(itemId))
+                result.AmbiguousRecipeItemIds.Add(itemId);
             entry.Required += required;
             entry.Owned += owned;
 
             if (remaining <= 0) return;
 
-            if (depth < MaxRecipeDepth && recipeSheet.TryGetValue(itemId, out var recipe))
+            if (recipeSheet.TryGetValue(itemId, out var recipe))
             {
+                // Never misclassify a craftable intermediate as a gathering
+                // material if a defensive recursion limit is reached.
+                if (depth >= MaxRecipeDepth)
+                    return;
+
                 int resultCount = Math.Max(1, (int)recipe.AmountResult);
                 int crafts = (int)Math.Ceiling(remaining / (double)resultCount);
 
@@ -108,9 +121,14 @@ public static class MaterialListService
                 if (!recipeOrder.Contains(recipe.RowId))
                     recipeOrder.Add(recipe.RowId);
             }
-            else if (gatherables.Contains(itemId))
+            else
             {
-                result.GatheringMaterials[itemId] = result.GatheringMaterials.GetValueOrDefault(itemId) + remaining;
+                // These are the actual leaf components required after recipe
+                // expansion. GBR's IPC resolves these item IDs to supported
+                // gathering nodes/fish and ignores vendor/quest-only materials.
+                result.BaseMaterials[itemId] = result.BaseMaterials.GetValueOrDefault(itemId) + remaining;
+                if (gatherables.Contains(itemId))
+                    result.GatheringMaterials[itemId] = result.GatheringMaterials.GetValueOrDefault(itemId) + remaining;
             }
         }
     }
@@ -147,9 +165,11 @@ public static class MaterialListService
             uint resultId = recipe.ItemResult.RowId;
             if (resultId == 0 || recipe.AmountResult == 0)
                 continue;
-            // Keep the first valid recipe row for a result. Artisan's own list builder
-            // applies craft-type-aware recipe selection when it expands its full list.
-            lookup.TryAdd(resultId, recipe);
+            // Keep the first valid recipe row in deterministic sheet order, but
+            // remember ambiguity so the UI never silently implies that this is
+            // the only possible recipe.
+            if (!lookup.TryAdd(resultId, recipe))
+                ambiguousRecipeOutputIds.Add(resultId);
         }
         recipeByResult = lookup;
         return lookup;

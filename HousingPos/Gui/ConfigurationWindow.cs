@@ -115,18 +115,23 @@ namespace HousingPos.Gui
                 if (ImGui.Checkbox(_localizer.Localize("Preview"), ref preview))
                 {
                     var currentTerritory = HousingPos.ClientState.TerritoryType;
-                    if (preview) Config.Previewing = preview;
+                    if (preview)
+                    {
+                        Config.Previewing = true;
+                        if (Config.ShowTooltips)
+                            Plugin.Log("House preview is active. Disable Preview to restore your original house.");
+                    }
                     if (!preview)
                     {
                         if (currentTerritory != Plugin.PreviewTerritory)
-                            Config.Previewing = preview;
+                            Config.Previewing = false;
                         else
                             Plugin.Log(_localizer.Localize("Exit your house to disable preview."));
                     }
                     Config.Save();
                 }
                 if (Config.ShowTooltips && ImGui.IsItemHovered())
-                    ImGui.SetTooltip(_localizer.Localize("Preview the current decoration plan when entering house."));
+                    ImGui.SetTooltip(_localizer.Localize("Preview remains active while enabled. Disable Preview to restore your original house."));
             }
 
             if (ImGui.Checkbox(_localizer.Localize("BDTH"), ref Config.BDTH)) Config.Save();
@@ -372,24 +377,31 @@ namespace HousingPos.Gui
             if (ImGui.Button(_localizer.Localize("Import")))
             {
                 string str = ImGui.GetClipboardText();
-                try
+                if (string.IsNullOrWhiteSpace(str))
                 {
-                    Config.HousingItemList = JsonConvert.DeserializeObject<List<HousingItem>>(str);
-                    Plugin.TranslateFurnitureList(ref Config.HousingItemList);
-                    Config.ResetRecord();
-                    Plugin.Log(String.Format(_localizer.Localize("Imported {0} items from your clipboard."), Config.HousingItemList.Count));
+                    Plugin.Log("Nothing is copied!");
                 }
-                catch (Exception e)
+                else
                 {
-                    Plugin.LogError($"Error while importing items: {e.Message}");
-                    LoadChocoboSave(str);
+                    try
+                    {
+                        Config.HousingItemList = JsonConvert.DeserializeObject<List<HousingItem>>(str);
+                        Plugin.TranslateFurnitureList(ref Config.HousingItemList);
+                        Config.ResetRecord();
+                        Plugin.Log(String.Format(_localizer.Localize("Imported {0} items from your clipboard."), Config.HousingItemList.Count));
+                    }
+                    catch (Exception e)
+                    {
+                        Plugin.LogError($"Error while importing items: {e.Message}");
+                        LoadChocoboSave(str);
+                    }
                 }
             }
-            ImGui.NewLine();
+            ImGui.SameLine(ImGui.GetColumnWidth() - 260);
             if (ImGui.Button("Create List")) ImGui.OpenPopup("##HousingPosMaterialList");
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
-            ImGui.SameLine();
+            ImGui.SameLine(ImGui.GetColumnWidth() - 80);
             if (ImGui.Button(_localizer.Localize(Config.Grouping ? "Grouping" : "Group"))) 
             {
                 if (Config.Grouping)
@@ -418,9 +430,15 @@ namespace HousingPos.Gui
                 }
                 Config.Save();
             }
+
         }
         private void DrawMaterialListPopup()
         {
+            if (ImGui.IsPopupOpen("##HousingPosMaterialList"))
+            {
+                ImGui.SetNextWindowSize(new Vector2(720, 480), ImGuiCond.FirstUseEver);
+                ImGui.SetNextWindowSizeConstraints(new Vector2(420, 260), new Vector2(1600, 1200));
+            }
             if (!ImGui.BeginPopup("##HousingPosMaterialList")) return;
 
             ImGui.TextUnformatted("Housing Materials");
@@ -462,6 +480,9 @@ namespace HousingPos.Gui
                 }
             }
 
+            if (result.AmbiguousRecipeItemIds.Count > 0)
+                ImGui.TextWrapped("Some items have multiple recipes. The first matching game-data recipe is used for the material breakdown; review recipe choices in Artisan before crafting.");
+
             if (ImGui.Button("Send gathering materials to GBR"))
                 SendMaterialsToGatherBuddy(result);
             if (!string.IsNullOrEmpty(materialListStatus))
@@ -498,21 +519,49 @@ namespace HousingPos.Gui
         {
             try
             {
-                if (result.GatheringMaterials.Count == 0)
+                if (result.BaseMaterials.Count == 0)
                 {
-                    materialListStatus = "No outstanding base materials were found to send to GatherBuddy Reborn.";
+                    ClearGatherBuddyHousingList();
+                    materialListStatus = "No outstanding base components remain after recipe expansion and inventory checks.";
                     return;
                 }
 
+                // GatherBuddy Reborn's AddMaterialsToList IPC accepts item IDs and
+                // resolves them to supported gatherables internally. Send leaf
+                // recipe components, not the original housing furniture or
+                // intermediate crafted products; GBR filters out non-gatherables.
                 var addMaterials = HousingPos.Interface.GetIpcSubscriber<string, Dictionary<uint, int>, bool, int>("GatherBuddyReborn.Crafting.AddMaterialsToList");
-                var count = addMaterials.InvokeFunc("HousingPos - Current Layout", result.GatheringMaterials, true);
-                materialListStatus = $"Created or refreshed the disabled GatherBuddy Reborn list ({count} gatherable entries). Enable it in GBR before starting gathering.";
-                Plugin.Log(materialListStatus);
+                var count = addMaterials.InvokeFunc("HousingPos - Current Layout", result.BaseMaterials, true);
+                if (count > 0)
+                {
+                    materialListStatus = $"Created or refreshed the GatherBuddy Reborn list ({count} gatherable entries). Enable it in GBR before starting gathering.";
+                    Plugin.Log(materialListStatus);
+                }
+                else
+                {
+                    ClearGatherBuddyHousingList();
+                    materialListStatus = "GatherBuddy Reborn did not recognize any remaining base components as gatherable. They may be vendor/quest items or unsupported materials.";
+                }
             }
             catch (Exception ex)
             {
                 materialListStatus = $"GatherBuddy Reborn is unavailable or rejected the list: {ex.Message}";
                 Plugin.LogError(materialListStatus, ex.ToString());
+            }
+        }
+
+        private static void ClearGatherBuddyHousingList()
+        {
+            try
+            {
+                // This IPC only deletes lists created through GatherBuddy Reborn's
+                // crafting IPC, so it will not remove a user-created gathering list.
+                HousingPos.Interface.GetIpcSubscriber<string, bool>("GatherBuddyReborn.Crafting.DeleteList")
+                    .InvokeFunc("HousingPos - Current Layout");
+            }
+            catch
+            {
+                // GBR may be unavailable or the list may not exist.
             }
         }
 
@@ -993,25 +1042,14 @@ namespace HousingPos.Gui
             string locationText = GetCloudLocationText(cloudMap);
             bool isUnknown = GetCloudCategory(locationText) == null;
 
+            ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
+            ImGui.TextUnformatted(locationText);
             if (isUnknown)
             {
-                // Paint the entire entry row, behind all four columns. Use a
-                // restrained Dalamud-style warning red while preserving normal
-                // text rendering and the existing import button.
-                var windowPos = ImGui.GetWindowPos();
-                var contentMin = ImGui.GetWindowContentRegionMin();
-                var contentMax = ImGui.GetWindowContentRegionMax();
-                var cursor = ImGui.GetCursorScreenPos();
-                float rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2.0f;
-                uint red = ImGui.GetColorU32(new Vector4(0.48f, 0.055f, 0.055f, 0.78f));
-                ImGui.GetWindowDrawList().AddRectFilled(
-                    new Vector2(windowPos.X + contentMin.X, cursor.Y),
-                    new Vector2(windowPos.X + contentMax.X, cursor.Y + rowHeight),
-                    red);
+                ImGui.SameLine();
+                ImGui.TextColored(new Vector4(1.0f, 0.30f, 0.30f, 1.0f), "[Unknown]");
             }
-
-            ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
-            ImGui.Text(locationText); ImGui.NextColumn();
+            ImGui.NextColumn();
             ImGui.Text($"{cloudMap.Tags}"); ImGui.NextColumn();
             if (ImGui.Button(_localizer.Localize("Import") + "##" + uniqueId))
             {
@@ -1067,10 +1105,12 @@ namespace HousingPos.Gui
             ImGui.InputTextWithHint("##CloudNameSearch", "Search name", ref ImportNameSearch, 128);
             ImGui.NextColumn();
 
-            string categoryLabel = string.IsNullOrEmpty(ImportCategory) ? "Category" : ImportCategory;
+            string categoryLabel = string.IsNullOrEmpty(ImportCategory) ? "Size" : ImportCategory;
             ImGui.SetNextItemWidth(-1);
             if (ImGui.BeginCombo("##CloudCategory", categoryLabel))
             {
+                if (ImGui.Selectable("All", string.IsNullOrEmpty(ImportCategory)))
+                    ImportCategory = string.Empty;
                 foreach (var category in CloudCategories)
                 {
                     if (ImGui.Selectable(category, string.Equals(ImportCategory, category, StringComparison.OrdinalIgnoreCase)))
@@ -1116,8 +1156,9 @@ namespace HousingPos.Gui
                     category == null ||
                     string.Equals(category, ImportCategory, StringComparison.OrdinalIgnoreCase);
 
+                var tagSearchText = $"{map.Tags ?? string.Empty} {GetCloudLocationText(map)}";
                 var tagMatches = string.IsNullOrWhiteSpace(ImportTagSearch) ||
-                    (map.Tags ?? string.Empty).IndexOf(ImportTagSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
+                    tagSearchText.IndexOf(ImportTagSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
                 return nameMatches && categoryMatches && tagMatches;
             }).ToList();
 
