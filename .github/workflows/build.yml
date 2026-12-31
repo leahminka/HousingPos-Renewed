@@ -56,7 +56,7 @@ jobs:
           if ([int]$manifest.DalamudApiLevel -ne 15) { throw "Unexpected DalamudApiLevel: " + $manifest.DalamudApiLevel }
           $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
           if ($assembly.Name -ne "HousingPos") { throw "Unexpected DLL assembly name: " + $assembly.Name }
-          if ($assembly.Version.ToString() -ne "1.5.3.0") { throw "DLL assembly version does not match the package manifest: " + $assembly.Version }
+          if ($assembly.Version.ToString() -ne "1.5.4.0") { throw "DLL assembly version does not match the package manifest: " + $assembly.Version }
           $deps = Get-Content $depsPath -Raw | ConvertFrom-Json
           if ($deps.runtimeTarget.name -ne ".NETCoreApp,Version=v10.0") { throw "Unexpected runtime target: " + $deps.runtimeTarget.name }
           Get-ChildItem $check -File | Select-Object Name, Length | Format-Table
