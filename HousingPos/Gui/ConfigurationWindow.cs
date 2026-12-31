@@ -428,11 +428,6 @@ namespace HousingPos.Gui
                     uint color = stain.Color;
                     properties["color"] = $"{(color >> 16) & 0xFF:X2}{(color >> 8) & 0xFF:X2}{color & 0xFF:X2}{(color >> 24) & 0xFF:X2}";
                 }
-                else if (item.MaterialItemKey != 0 &&
-                         HousingPos.Data.GetExcelSheet<Item>().TryGetRow(item.MaterialItemKey, out var materialItem))
-                {
-                    properties["material"] = new { name = materialItem.Name.ToString(), itemId = item.MaterialItemKey };
-                }
 
                 furniture.Add(new
                 {
