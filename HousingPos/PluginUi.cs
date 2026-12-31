@@ -7,10 +7,12 @@ namespace HousingPos
     {
         private readonly HousingPos _plugin;
         public ConfigurationWindow ConfigWindow { get; }
+        public MaterialListWindow MaterialListWindow { get; }
 
         public PluginUi(HousingPos plugin)
         {
             ConfigWindow = new ConfigurationWindow(plugin);
+            MaterialListWindow = new MaterialListWindow(plugin);
 
             _plugin = plugin;
             HousingPos.Interface.UiBuilder.Draw += Draw;
@@ -20,6 +22,7 @@ namespace HousingPos
         private void Draw()
         {
             ConfigWindow.Draw();
+            MaterialListWindow.Draw();
         }
         private void OnOpenConfigUi()
         {
