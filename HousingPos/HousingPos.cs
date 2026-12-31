@@ -264,11 +264,13 @@ namespace HousingPos
 
                 var furnitureKey = (uint)(item.ModelKey + 0x30000);
                 var furniture = furnitureSheet.GetRow(furnitureKey);
-                if (furniture == null)
+                // Lumina's generated GetRow returns the row struct directly;
+                // a missing row is represented by the default row (RowId == 0).
+                if (furniture.RowId == 0)
                     continue;
 
                 item.FurnitureKey = furnitureKey;
-                item.ModelKey = furniture.Value.ModelKey;
+                item.ModelKey = furniture.ModelKey;
             }
         }
 
