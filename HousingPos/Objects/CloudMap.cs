@@ -15,6 +15,10 @@ namespace HousingPos.Objects
         public string Hash;
         public string ObjectId;
         public string Tags;
+        // The cloud map can include a human-readable housing location such as
+        // "Private Cottage - The Goblet". Keep it separate from LocationId,
+        // which identifies the territory/district rather than the house size.
+        public string Location = string.Empty;
         public CloudMap(int locationId, string uploadName, string hash, string tags, string objectId)
         {
             LocationId = locationId;
