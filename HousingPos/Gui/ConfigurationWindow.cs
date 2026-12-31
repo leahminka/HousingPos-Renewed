@@ -90,12 +90,8 @@ namespace HousingPos.Gui
         private void DrawGeneralSettings()
         {
             ImGui.TextUnformatted("HousingPos Renewed");
-            ImGui.SameLine(ImGui.GetColumnWidth() - 80);
-            ImGui.TextUnformatted(_localizer.Localize("Tooltips"));
-            ImGui.AlignTextToFramePadding();
-            ImGui.SameLine();
-            if (ImGui.Checkbox("##hideTooltipsOnOff", ref Config.ShowTooltips)) Config.Save();
-            ImGui.SameLine();
+            ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - 225);
+            ImGui.SetNextItemWidth(112);
             if (ImGui.BeginCombo("##HousingPosDependencies", "Dependencies", ImGuiComboFlags.HeightSmall))
             {
                 if (ImGui.Selectable("Artisan"))
@@ -106,6 +102,11 @@ namespace HousingPos.Gui
                     Util.OpenLink("https://github.com/ReMakePlace/plugin");
                 ImGui.EndCombo();
             }
+            ImGui.SameLine();
+            ImGui.TextUnformatted(_localizer.Localize("Tooltips"));
+            ImGui.AlignTextToFramePadding();
+            ImGui.SameLine();
+            if (ImGui.Checkbox("##hideTooltipsOnOff", ref Config.ShowTooltips)) Config.Save();
 
             if (!Plugin.PreviewHookAvailable)
             {
