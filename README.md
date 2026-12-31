@@ -84,4 +84,4 @@ The repository includes a GitHub Actions workflow to build the project on pushes
 - Internal name: `HousingPos` (kept for existing configuration compatibility)
 - Original project: [Bluefissure/HousingPos](https://github.com/Bluefissure/HousingPos)
 
-Please review the original project's license and contributor permissions before redistributing modified source or binaries.
+This continuation is maintained and redistributed with permission from the original author. That permission is specific to this project and should not be treated as a general license for unrelated reuse.
