@@ -86,15 +86,48 @@ namespace HousingPos
         private Hook<UIFuncDelegate> UIFuncHook;
         public void Dispose()
         {
-            //Network.NetworkMessage -= OnNetwork;
-            Condition.ConditionChange -= OnConditionChange;
-            LoadHousingFuncHook.Disable();
-            LoadHousingFuncHook.Dispose();
-            //UIFuncHook.Disable();
-            Config.PlaceAnywhere = false;
-            ClientState.TerritoryChanged -= TerritoryChanged;
-            CommandManager.RemoveHandler("/xhouse");
-            Gui?.Dispose();
+            // A plugin can fail part-way through construction. Cleanup must be safe
+            // even when services, hooks, or the UI were never initialized.
+            try
+            {
+                if (Condition != null)
+                    Condition.ConditionChange -= OnConditionChange;
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed: failed to detach condition event during cleanup.");
+            }
+
+            try
+            {
+                if (LoadHousingFuncHook != null)
+                {
+                    if (LoadHousingFuncHook.IsEnabled)
+                        LoadHousingFuncHook.Disable();
+                    LoadHousingFuncHook.Dispose();
+                    LoadHousingFuncHook = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed: failed to dispose housing hook.");
+            }
+
+            try
+            {
+                if (Config != null)
+                    Config.PlaceAnywhere = false;
+                if (ClientState != null)
+                    ClientState.TerritoryChanged -= TerritoryChanged;
+                if (CommandManager != null)
+                    CommandManager.RemoveHandler("/xhouse");
+                Gui?.Dispose();
+                Gui = null;
+            }
+            catch (Exception ex)
+            {
+                PluginLog?.Error(ex, "HousingPos Renewed: failed to clean up plugin UI or command.");
+            }
         }
 
         public HousingPos()
@@ -106,14 +139,23 @@ namespace HousingPos
             Config.Save();
             _localizer = new Localizer(Config.UILanguage);
             // LoadOffset();
-            Initialize();
-
-            CommandManager.AddHandler("/xhouse", new CommandInfo(CommandHandler)
+            try
             {
-                HelpMessage = "/xhouse - load housing item list."
-            });
-            Gui = new PluginUi(this);
-            ClientState.TerritoryChanged += TerritoryChanged;
+                Initialize();
+
+                CommandManager.AddHandler("/xhouse", new CommandInfo(CommandHandler)
+                {
+                    HelpMessage = "/xhouse - load housing item list."
+                });
+                Gui = new PluginUi(this);
+                ClientState.TerritoryChanged += TerritoryChanged;
+            }
+            catch (Exception ex)
+            {
+                PluginLog.Error(ex, "HousingPos Renewed failed during plugin initialization.");
+                Dispose();
+                throw;
+            }
 
         }
         public void Initialize()
@@ -122,6 +164,8 @@ namespace HousingPos
             //UIFunc = Scanner.ScanText("E8 ?? ?? ?? ?? 89 77 04") + 5;
             //LoadHousingFunc = Scanner.ScanText("48 8B 41 08 48 85 C0 74 09 48 8D 48 10");
             LoadHousingFunc = Scanner.ScanText("48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA");
+            if (LoadHousingFunc == IntPtr.Zero)
+                throw new InvalidOperationException("HousingPos Renewed could not locate the housing-load function. The game client signature may have changed; preview hooks were not installed.");
             //LoadHouFurFunc = Interface.TargetModuleScanner.ScanText("48 8B FA 0F 97 C3") - 0xE;
 
             //UIFuncHook = Hook.HookFromAddress<UIFuncDelegate>(
