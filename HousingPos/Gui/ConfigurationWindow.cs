@@ -311,37 +311,6 @@ namespace HousingPos.Gui
                 Config.Save();
             }
             ImGui.SameLine();
-            if (ImGui.Button(_localizer.Localize("Copy")))
-            {
-                try
-                {
-                    string str = _localizer.Localize("Only for purchasing, please use Export/Import for the whole preset.\n");
-                    var itemList = new List<string>();
-                    foreach (var housingItem in Config.HousingItemList)
-                    {
-                        itemList.Add($"item#{housingItem.ItemKey}\t{housingItem.Name}");
-                        if (housingItem.children.Count > 0)
-                        {
-                            foreach(var childItem in housingItem.children)
-                            {
-                                itemList.Add($"item#{childItem.ItemKey}\t{childItem.Name}");
-                            }
-                        }
-                    }
-                    var itemSet = new HashSet<string>(itemList);
-                    foreach (string itemName in itemSet)
-                    {
-                        str += $"{itemName}\t{itemList.Count(x => x == itemName)}\n";
-                    }
-                    Win32Clipboard.CopyTextToClipboard(str);
-                    Plugin.Log(String.Format(_localizer.Localize("Copied {0} items to your clipboard."), itemSet.Count));
-                }
-                catch (Exception e)
-                {
-                    Plugin.LogError($"Error while exporting all items: {e.Message}");
-                }
-            }
-            ImGui.SameLine();
             if (ImGui.Button(_localizer.Localize("Export")))
                 ImGui.OpenPopup("##HousingPosExportOptions");
             if (ImGui.BeginPopup("##HousingPosExportOptions"))
