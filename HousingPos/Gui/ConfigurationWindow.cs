@@ -702,19 +702,74 @@ namespace HousingPos.Gui
         
         #region Cloud Upload & Import
 
+        private static string GetCloudLocationText(CloudMap cloudMap)
+        {
+            if (!string.IsNullOrWhiteSpace(cloudMap?.Location))
+                return cloudMap.Location.Trim();
+
+            // Older map responses may not include the full Location string.
+            // Fall back to the territory name for display, but it will be
+            // categorized as Unknown because a district name does not identify
+            // the plot's housing size.
+            try
+            {
+                var territory = HousingPos.Data.GetExcelSheet<TerritoryType>().GetRow((uint)cloudMap.LocationId);
+                if (territory.RowId != 0 && territory.PlaceName.RowId != 0)
+                    return territory.PlaceName.Value.Name.ToString();
+            }
+            catch
+            {
+                // Keep the import list usable when a territory row is unavailable.
+            }
+
+            return "Unknown";
+        }
+
+        private static string? GetCloudCategory(string location)
+        {
+            if (string.IsNullOrWhiteSpace(location) ||
+                string.Equals(location.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase))
+                return null;
+
+            // Match complete housing-type words, not arbitrary substrings.
+            // In particular, "Private Chambers" must not match "Private House".
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bApartment\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                return "Apartment";
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bCottage\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                return "Small";
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bMansion\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                return "Large";
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\\bHouse\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+                return "Medium";
+
+            return null;
+        }
+
         private void DrawImportRow(int i, CloudMap cloudMap)
         {
             string uniqueId = i.ToString();
-            string territoryName = "";
-            try
+            string locationText = GetCloudLocationText(cloudMap);
+            bool isUnknown = GetCloudCategory(locationText) == null;
+
+            if (isUnknown)
             {
-                territoryName = HousingPos.Data.GetExcelSheet<TerritoryType>().GetRow((uint)cloudMap.LocationId).PlaceName.Value.Name.ToString();
-            } catch (ArgumentOutOfRangeException)
-            {
-                territoryName = _localizer.Localize("Unknown");
+                // Paint the entire entry row, behind all four columns. Use a
+                // restrained Dalamud-style warning red while preserving normal
+                // text rendering and the existing import button.
+                var windowPos = ImGui.GetWindowPos();
+                var contentMin = ImGui.GetWindowContentRegionMin();
+                var contentMax = ImGui.GetWindowContentRegionMax();
+                var cursor = ImGui.GetCursorScreenPos();
+                float rowHeight = ImGui.GetFrameHeight() + ImGui.GetStyle().CellPadding.Y * 2.0f;
+                uint red = ImGui.GetColorU32(new Vector4(0.48f, 0.055f, 0.055f, 0.78f));
+                ImGui.GetWindowDrawList().AddRectFilled(
+                    new Vector2(windowPos.X + contentMin.X, cursor.Y),
+                    new Vector2(windowPos.X + contentMax.X, cursor.Y + rowHeight),
+                    red);
             }
+
             ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
-            ImGui.Text(territoryName); ImGui.NextColumn();
+            ImGui.Text(locationText); ImGui.NextColumn();
             ImGui.Text($"{cloudMap.Tags}"); ImGui.NextColumn();
             if (ImGui.Button(_localizer.Localize("Import") + "##" + uniqueId))
             {
@@ -725,7 +780,6 @@ namespace HousingPos.Gui
                     Task<string> cloudItems = HttpPost.GetItems(Config.DefaultCloudUri, cloudMap.Hash);
                     cloudItems.ContinueWith((t) => {
                         string str = t.Result;
-                        //Plugin.Log(str);
                         try
                         {
                             Config.HousingItemList = JsonConvert.DeserializeObject<List<HousingItem>>(str);
@@ -740,42 +794,10 @@ namespace HousingPos.Gui
                         }
                     });
                 }
-                /*
-                if (cloudMap.ObjectId != "")
-                {
-                    Task<string> cloudItems = HttpPost.GetItemsWithLeanCloud(Config.API_BASE_URL + Config.CLASS_NAME, cloudMap.ObjectId);
-                    cloudItems.ContinueWith((t) => {
-                        string str = JObject.Parse(t.Result)["Items"].ToString();
-                        //Plugin.Log(str);
-                        try
-                        {
-                            Config.HousingItemList = JsonConvert.DeserializeObject<List<HousingItem>>(str);
-                            foreach (var item in Config.HousingItemList)
-                            {
-                                try
-                                {
-                                    item.Name = Plugin.Interface.Data.GetExcelSheet<Item>().GetRow(item.ItemKey).Name;
-                                }
-                                catch (Exception e)
-                                {
-                                    Plugin.LogError($"Error while translating item#{item.ItemKey}: {e.Message}");
-                                }
-                            }
-                            Config.ResetRecord();
-                            Plugin.Log(String.Format(_localizer.Localize("Imported {0} items from LeanCloud."), Config.HousingItemList.Count));
-                        }
-                        catch (Exception e)
-                        {
-                            Plugin.LogError($"Error while importing items: {e.Message}");
-                            LoadChocoboSave(str);
-                        }
-                    });
-                }
-                */
-
             }
             ImGui.NextColumn();
         }
+
         private static IEnumerable<string> GetCloudTags(CloudMap map)
         {
             return (map?.Tags ?? string.Empty)
@@ -790,15 +812,11 @@ namespace HousingPos.Gui
 
         private void DrawImportList()
         {
-            // Keep the source index so Oldest/Newest always follow the cloud service's
-            // established response order (oldest first, newest last).
             var maps = Config.CloudMap
                 .Select((map, index) => new { Map = map, Index = index })
                 .Where(entry => entry.Map != null)
                 .ToList();
 
-            // Compact filter row: each control sits directly above its corresponding
-            // Name, Location, Tags, or Import column.
             ImGui.Columns(4, "CloudImportFilters", false);
 
             ImGui.SetNextItemWidth(-1);
@@ -847,18 +865,19 @@ namespace HousingPos.Gui
                 var map = entry.Map;
                 var nameMatches = string.IsNullOrWhiteSpace(ImportNameSearch) ||
                     (map.Name ?? string.Empty).IndexOf(ImportNameSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
-                var tags = GetCloudTags(map).ToList();
-                // Categories are only the four recognized category tags. Other tags
-                // remain searchable, but can never become category choices.
+
+                string category = GetCloudCategory(GetCloudLocationText(map));
+                // Unknown layouts deliberately belong to every selected category.
                 var categoryMatches = string.IsNullOrEmpty(ImportCategory) ||
-                    tags.Any(tag => string.Equals(tag, ImportCategory, StringComparison.OrdinalIgnoreCase));
+                    category == null ||
+                    string.Equals(category, ImportCategory, StringComparison.OrdinalIgnoreCase);
+
                 var tagMatches = string.IsNullOrWhiteSpace(ImportTagSearch) ||
                     (map.Tags ?? string.Empty).IndexOf(ImportTagSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
                 return nameMatches && categoryMatches && tagMatches;
             }).ToList();
 
-            // Filtering preserves source order. Oldest is that order; Newest is its
-            // exact reverse. Alphabetical modes sort only the filtered results.
+            // Oldest is the original service order; Newest is its exact reverse.
             switch (ImportSortMode)
             {
                 case 1:
