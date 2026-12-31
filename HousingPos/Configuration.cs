@@ -24,6 +24,9 @@ namespace HousingPos
         public bool UseFloatingWindow;
         public string UILanguage = "en";
         public List<HousingItem> HousingItemList = new List<HousingItem>();
+        // Independent saved material-list snapshot; it survives layout changes and restarts.
+        public List<HousingItem> MaterialListItems = new List<HousingItem>();
+        public bool MaterialListVisible = false;
         public string UploadName = "";
         public List<string> Tags = new List<string>();
         public List<bool> TagsSelectList = new List<bool>();
