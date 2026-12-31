@@ -556,7 +556,7 @@ namespace HousingPos.Gui
         {
             for (int i = 0; i < Config.HousingItemList.Count(); i++)
             {
-                var playerPos = HousingPos.ClientState.LocalPlayer.Position;
+                var playerPos = HousingPos.ObjectTable.LocalPlayer.Position;
                 var housingItem = Config.HousingItemList[i];
                 var itemPos = new Vector3(housingItem.X, housingItem.Y, housingItem.Z);
                 if (Config.HiddenScreenItemHistory.IndexOf(i) >= 0) continue;
@@ -916,7 +916,7 @@ namespace HousingPos.Gui
                             if (tags.Length > 0)
                                 tags = tags.Remove(tags.Length - 1);
                             //Plugin.Log(tags);
-                            var cid = HousingPos.ClientState.LocalContentId.ToString();
+                            var cid = HousingPos.PlayerState.ContentId.ToString();
 
                             Task<string> posttask = HttpPost.Post(Config.DefaultCloudUri, Config.LocationId, Config.UploadName, str, tags, Config.Uploader, cid, Config.Md5Salt);
                             CanUpload = false;
