@@ -43,13 +43,7 @@ After installing the custom repository, future releases are delivered through Da
 
 ## Basic usage
 
-1. Install the plugin and enter a house where your character has decorating permission.
-2. Open the plugin window with `/xhouse`.
-3. Open the housing furnishing interface and the **Housing-Indoor Furnishings** page to let HousingPos read the furniture list.
-4. Use **Export** to copy a complete position preset, or **Import** to load a previously exported preset from the clipboard.
-5. Use **Copy** when you only need a furniture shopping list; this is different from exporting a position preset.
-
-To capture a fresh furniture list, clear the current list before opening the furnishing page.
+Open the plugin with `/xhouse` while inside a house where your character has decorating permission. The plugin window provides the available housing-layout tools.
 
 ## Local housing preview
 
