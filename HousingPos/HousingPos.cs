@@ -172,7 +172,18 @@ namespace HousingPos
                 }
 
                 Config.Grouping = false;
-                Config.Save();
+                // Persisting a migrated configuration is not required to construct
+                // the plugin. A filesystem/configuration write failure must not
+                // prevent the UI and remaining features from starting.
+                try
+                {
+                    Config.Save();
+                }
+                catch (Exception saveException)
+                {
+                    PluginLog.Warning(saveException, "HousingPos Renewed: configuration could not be saved during startup; continuing with the in-memory configuration.");
+                }
+
                 _localizer = new Localizer(Config.UILanguage);
 
                 Initialize();
