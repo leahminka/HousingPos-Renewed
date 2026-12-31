@@ -381,10 +381,7 @@ namespace HousingPos
             IntPtr dataPtr = (IntPtr)a2;
 
             byte[] posArr = new byte[2416];
-            // Preserve the complete housing packet before replacing furniture records.
-            // Copying only the 12-byte header leaves the rest of the preview buffer zeroed,
-            // and writing all 2416 bytes back would erase unrelated housing data.
-            Marshal.Copy(dataPtr, posArr, 0, posArr.Length);
+            Marshal.Copy(dataPtr, posArr, 0, 12);
             if (BitConverter.ToString(posArr).Replace("-", " ").StartsWith("FF FF FF FF FF FF FF FF"))
             {
                 HousingItemList.Clear();
@@ -507,6 +504,7 @@ namespace HousingPos
             }
 
 
+            Marshal.Copy(dataPtr, posArr, 0, 2416);
             if (DateTime.Now > Config.lastPosPackageTime.AddSeconds(5))
             {
                 HousingItemList.Clear();
