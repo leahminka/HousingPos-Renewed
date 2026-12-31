@@ -35,8 +35,6 @@ namespace HousingPos.Gui
         private int ImportSortMode = 0;
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
         private readonly FileDialogManager fileDialogManager = new();
-        private bool materialListOpen;
-        private bool dependenciesOpen;
         private string materialListStatus = string.Empty;
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
@@ -485,7 +483,8 @@ namespace HousingPos.Gui
 
                 var createList = HousingPos.Interface.GetIpcSubscriber<string, uint[], int[], int>("Artisan.CreateList");
                 var id = createList.InvokeFunc("HousingPos - " + DateTime.Now.ToString("yyyy-MM-dd HH:mm"), result.RecipeIds, result.CraftCounts);
-                materialListStatus = $"Created Artisan crafting list #{id}.";
+                HousingPos.Interface.GetIpcSubscriber<int, object>("Artisan.OpenList").InvokeAction(id);
+                materialListStatus = $"Created and opened Artisan crafting list #{id}.";
                 Plugin.Log(materialListStatus);
             }
             catch (Exception ex)
