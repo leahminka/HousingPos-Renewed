@@ -1,52 +1,87 @@
-# HousingPos
-[![CN doc](https://img.shields.io/badge/doc-%E4%B8%AD%E6%96%87-brightgreen)](https://github.com/Bluefissure/HousingPos/blob/master/README_CN.md)
+# HousingPos Renewed
 
-HousingPos is a Dalamud plugin that reads and saves FF14 housing furniture position presets. It can save the current housing furniture placement presets and apply them later.
+HousingPos Renewed is a Dalamud plugin for managing Final Fantasy XIV housing furniture layouts. It can read a furnishing list, save and restore layout presets, organize furniture into groups, draw layout markers on screen, and preview a saved decoration plan.
 
-![quicker_27a98420-c717-4735-b3d6-5c331655c59d.png](https://i.loli.net/2021/01/18/GS6HkexFmKjJn5v.png)
+This project is a community-maintained continuation of HousingPos. The plugin's internal name remains `HousingPos` so existing plugin configuration can be retained.
 
-## Installation
+## Features
 
-Please refer to [this page](https://github.com/Bluefissure/DalamudPlugins/tree/Bluefissure).
+- Read furniture from a house you are authorized to decorate.
+- Copy the furniture list for shopping, or export and import complete position presets.
+- Save and restore furniture positions.
+- Group furniture and preserve child-item positions relative to a group's base item.
+- Preview a decoration plan through the plugin's client-side housing-load hook.
+- Draw furniture markers on screen and adjust item coordinates.
+- Optional BDTHPlugin integration.
+- Upload and download layouts through a compatible HousingPos cloud backend.
 
-Use `/xhouse` in the game to open the config panel.
+## Install
 
-## Instructions
+The project can be built with the official Dalamud SDK. See [Building from source](#building-from-source).
 
-Please clear the furniture list before entering the room. The furniture list will be automatically read after opening the `Housing-Indoor Furnishings` page.
+For in-game use, install the packaged plugin through a Dalamud plugin repository that distributes this project. Merely adding this source-code repository as a custom plugin repository will not install it; a Dalamud repository needs a correctly generated plugin manifest and package.
 
-BDTH: After enabling it, it will integrate with [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin). Clicking on the set button will automatically invoke the BDTH placement command.
+Use `/xhouse` in-game to open the plugin window.
 
-### Import/Export Of The Whole House
+## Basic workflow
 
-Copy：Copy the furniture list to the clipboard. At the same time, you will be prompted: Copied ? items to your clipboard. For purchasing furniture only, please use `Import` / `Export` to save the preset.
+1. Open the housing furnishing interface and allow HousingPos to read the furniture list.
+2. Use **Export** to copy a position preset, or **Import** to load a previously saved preset.
+3. Enable **Preview** in the plugin window.
+4. Leave the house and enter it again so the preview can be applied during the housing load.
+5. To turn preview off, leave the house first and then disable **Preview**.
 
-Export：Export the furniture position preset to the clipboard. Hint：Exported ? items to your clipboard.
+Preview is implemented by intercepting the housing load on the local client. It is intended to display a proposed arrangement for evaluation, not to submit furniture placements to the game server or permanently alter the actual house. Other players do not receive your local preview. The actual in-game arrangement remains unchanged when the preview is no longer applied.
 
-Import：Import the furniture position preset from the clipboard. Hint：Imported ? items to your clipboard.  
+**Important:** HousingPos can only read the furniture list of a house where your character has decorating permission. It cannot retrieve another player's private layout without that access.
 
-### Create/Export Group Of Furnitures
+## Furniture lists and presets
 
-Group：
-- Click the `group` button to enter the group mode. Furniture can be added to the group. The first furniture will be used as a benchmark, and the rest will be calculated by relative coordinates.    
-- After selection, click the `grouping` button to exit the group mode. The grouped furniture will be added to the data of the first furniture. At this time, the furniture combination can be exported by using `Single Export`.
-- Check `Single Export` to export a furniture or group separately.  
-- For application grouping, you need to manually change the coordinates of the benchmark furniture at **XYZR** *(consistent with BDTH coordinates)*, and then the rest of the furniture in the group will automatically calculate the updated coordinates.  
-### Draw on screen
+- **Copy** copies the furniture list for shopping and inventory planning. It is not a saved position preset.
+- **Export** copies furniture positions to the clipboard.
+- **Import** reads a previously exported position preset from the clipboard.
+- Clear the furniture list before entering the room if you need to capture a fresh list. Open the **Housing-Indoor Furnishings** page to trigger the read.
 
-Draw on screen：Draw items on screen.  
+## Furniture groups
 
-### Export and Import with Cloud
+Use **Group** to enter group-selection mode. The first selected furniture item becomes the base item; the remaining items are stored relative to it. Finish the selection by toggling the group mode off. Enable **Single Export** to export an individual item or a grouped arrangement.
 
-Cloud Upload / Cloud Download：
-- Just like The Whole House's Import / Export,You can change the Server Address in the interface that appears after clicking `Cloud Upload`.If you want, you can set up [the Back End](https://github.com/lclichen/BackendForHousingPos) yourself.
+When repositioning a group, change the base item's X/Y/Z/rotation values. Child furniture positions are recalculated relative to the base item.
 
-- [IMEPlugin](https://github.com/Bluefissure/IMEPlugin) is recommended for Chinese input.
+## On-screen drawing
 
-- Optional input contents: Tags (You can `Add Custom Tags`), Uploader (`Anonymous` optional).
+Enable **Draw on screen** to display furniture markers. The drawing distance can be adjusted; a value of zero means unlimited distance. The **Undo** control restores the most recently hidden marker.
 
-## FAQs
+## Cloud layouts
 
-- Can I use it to steal others' housing presets?
+**Cloud Upload** and **Cloud Download** use the configured HousingPos-compatible backend. You can configure a different server address in the cloud interface. Operators can host their own backend using [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos).
 
-  No, you can only read the furniture list of the house **which you can decorate**.
+Cloud services are optional. Do not upload layouts to a server unless you trust its operator.
+
+## Integrations
+
+- [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin): optional placement integration.
+- [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos): backend implementation for cloud layout sharing.
+
+## Building from source
+
+Requirements:
+- Windows development environment supported by Dalamud.
+- .NET 10 SDK.
+- Dalamud API 15 development dependencies supplied by `Dalamud.NET.Sdk`.
+
+Build the solution:
+
+```powershell
+dotnet build HousingPos.sln --configuration Release
+```
+
+The repository includes a GitHub Actions workflow to build the project on pushes and pull requests.
+
+## Project identity
+
+- Display name: **HousingPos Renewed**
+- Internal name: `HousingPos` (kept for existing configuration compatibility)
+- Original project: [Bluefissure/HousingPos](https://github.com/Bluefissure/HousingPos)
+
+Please review the original project's license and contributor permissions before redistributing modified source or binaries.
