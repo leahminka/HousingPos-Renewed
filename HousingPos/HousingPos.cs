@@ -212,29 +212,46 @@ namespace HousingPos
             // the housing-load signature.
             Condition.ConditionChange += OnConditionChange;
 
+            var previewHookStage = "signature scan";
+            const string housingLoadSignature =
+                "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA";
+
             try
             {
-                const string housingLoadSignature =
-                    "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA";
+                PreviewHookAvailable = false;
+                PluginLog.Info($"HousingPos Renewed: Preview hook initialization started; stage={previewHookStage}.");
+                PluginLog.Info($"HousingPos Renewed: scanning housing-load signature: {housingLoadSignature}");
 
                 LoadHousingFunc = Scanner.ScanText(housingLoadSignature);
                 if (LoadHousingFunc == IntPtr.Zero)
-                    throw new InvalidOperationException("The current game client did not match the known housing-load signature.");
+                    throw new InvalidOperationException("Signature scan returned a null address; this game client does not match the known housing-load signature.");
 
+                PluginLog.Info($"HousingPos Renewed: housing-load signature resolved to 0x{LoadHousingFunc.ToInt64():X}.");
+                previewHookStage = "hook creation";
+                PluginLog.Info("HousingPos Renewed: creating housing-load detour hook.");
                 LoadHousingFuncHook = Hook.HookFromAddress<LoadHousingFuncDelegate>(
                     LoadHousingFunc,
                     new LoadHousingFuncDelegate(LoadHousingFuncDetour)
                 );
+
+                if (LoadHousingFuncHook == null)
+                    throw new InvalidOperationException("Hook creation returned null.");
+
+                previewHookStage = "hook enable";
+                PluginLog.Info("HousingPos Renewed: hook created; enabling housing-load detour.");
                 LoadHousingFuncHook.Enable();
+                if (!LoadHousingFuncHook.IsEnabled)
+                    throw new InvalidOperationException("Hook Enable() returned without the hook becoming enabled.");
 
                 PreviewHookAvailable = true;
                 PreviewHookStatus = "Housing preview hook installed.";
-                PluginLog.Info("HousingPos Renewed: housing preview hook installed.");
+                PluginLog.Info($"HousingPos Renewed: Preview hook initialized successfully at 0x{LoadHousingFunc.ToInt64():X}; enabled={LoadHousingFuncHook.IsEnabled}.");
             }
             catch (Exception ex)
             {
                 PreviewHookAvailable = false;
-                PreviewHookStatus = $"Housing preview is unavailable: {ex.Message}";
+                PreviewHookStatus = $"Preview unavailable during {previewHookStage}: {ex.Message}";
+                PluginLog.Error(ex, $"HousingPos Renewed: Preview hook initialization failed at stage '{previewHookStage}'.");
                 // Preview is optional. Do not turn a persistence failure while
                 // disabling it into a fatal plugin-construction failure.
                 Config.Previewing = false;
