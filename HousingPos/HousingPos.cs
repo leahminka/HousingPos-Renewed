@@ -73,6 +73,8 @@ namespace HousingPos
         public List<int> PreviewPages = new List<int>();
         public uint PreviewTerritory = 0;
 
+        public bool PreviewHookAvailable { get; private set; }
+        public string PreviewHookStatus { get; private set; } = "Preview hook has not been initialized.";
         public IntPtr LoadHousingFunc;
         [UnmanagedFunctionPointer(CallingConvention.ThisCall)]
         private delegate Int64 LoadHousingFuncDelegate(Int64 a1, Int64 a2);
@@ -171,26 +173,57 @@ namespace HousingPos
 
         public void Initialize()
         {
-            //Network.NetworkMessage += OnNetwork;
-            //UIFunc = Scanner.ScanText("E8 ?? ?? ?? ?? 89 77 04") + 5;
-            //LoadHousingFunc = Scanner.ScanText("48 8B 41 08 48 85 C0 74 09 48 8D 48 10");
-            LoadHousingFunc = Scanner.ScanText("48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA");
-            if (LoadHousingFunc == IntPtr.Zero)
-                throw new InvalidOperationException("HousingPos Renewed could not locate the housing-load function. The game client signature may have changed; preview hooks were not installed.");
-            //LoadHouFurFunc = Interface.TargetModuleScanner.ScanText("48 8B FA 0F 97 C3") - 0xE;
-
-            //UIFuncHook = Hook.HookFromAddress<UIFuncDelegate>(
-            //    UIFunc,
-            //    new UIFuncDelegate(UIFuncDetour)
-            //);
-            LoadHousingFuncHook = Hook.HookFromAddress<LoadHousingFuncDelegate>(
-                LoadHousingFunc,
-                new LoadHousingFuncDelegate(LoadHousingFuncDetour)
-            );
-            LoadHousingFuncHook.Enable();
+            // Furniture-list capture and the layout UI do not depend on the native
+            // preview hook, so keep those features available if a game update changes
+            // the housing-load signature.
             Condition.ConditionChange += OnConditionChange;
-            //UIFuncHook.Enable();
-            //LoadHouFurFuncHook.Enable();
+
+            try
+            {
+                const string housingLoadSignature =
+                    "48 89 5C 24 ?? 48 89 6C 24 ?? 48 89 74 24 ?? 48 89 7C 24 ?? 41 56 48 83 EC 20 48 8B 71 08 48 8B FA";
+
+                LoadHousingFunc = Scanner.ScanText(housingLoadSignature);
+                if (LoadHousingFunc == IntPtr.Zero)
+                    throw new InvalidOperationException("The current game client did not match the known housing-load signature.");
+
+                LoadHousingFuncHook = Hook.HookFromAddress<LoadHousingFuncDelegate>(
+                    LoadHousingFunc,
+                    new LoadHousingFuncDelegate(LoadHousingFuncDetour)
+                );
+                LoadHousingFuncHook.Enable();
+
+                PreviewHookAvailable = true;
+                PreviewHookStatus = "Housing preview hook installed.";
+                PluginLog.Info("HousingPos Renewed: housing preview hook installed.");
+            }
+            catch (Exception ex)
+            {
+                PreviewHookAvailable = false;
+                PreviewHookStatus = $"Housing preview is unavailable: {ex.Message}";
+                Config.Previewing = false;
+                Config.Save();
+
+                try
+                {
+                    if (LoadHousingFuncHook != null)
+                    {
+                        if (LoadHousingFuncHook.IsEnabled)
+                            LoadHousingFuncHook.Disable();
+                        LoadHousingFuncHook.Dispose();
+                        LoadHousingFuncHook = null;
+                    }
+                }
+                catch (Exception cleanupException)
+                {
+                    PluginLog.Error(cleanupException, "HousingPos Renewed: failed to clean up an incomplete preview hook.");
+                }
+
+                // Do not fail plugin loading because an optional native hook could
+                // not be installed. The UI, saved layouts, import/export, and
+                // furniture-list features remain usable.
+                PluginLog.Error(ex, "HousingPos Renewed: preview hook unavailable; plugin loaded with preview disabled.");
+            }
         }
 
 
