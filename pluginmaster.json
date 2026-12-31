@@ -13,8 +13,8 @@
     "DownloadLinkInstall": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
     "DownloadLinkUpdate": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
     "DownloadLinkTesting": "https://github.com/leahminka/HousingPos-Renewed/releases/latest/download/latest.zip",
-    "IconUrl": "https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/renewed/english-and-build/images/icon.png",
-    "LastUpdate": "1798705000",
+    "IconUrl": "https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/master/images/icon.png",
+    "LastUpdate": "1798704887",
     "IsHide": false,
     "IsTestingExclusive": false
   }
