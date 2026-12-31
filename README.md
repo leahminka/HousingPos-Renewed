@@ -2,7 +2,7 @@
 
 HousingPos Renewed is a Dalamud plugin for managing Final Fantasy XIV housing furniture layouts. It can read a furnishing list, save and restore layout presets, organize furniture into groups, draw layout markers on screen, and preview a saved decoration plan.
 
-This project is a community-maintained continuation of HousingPos. The plugin's internal name remains `HousingPos` so existing plugin configuration can be retained.
+This project is maintained by **leahminka** with permission from the original author, **Bluefissure**. It is a community-maintained continuation of HousingPos. The plugin's internal name remains `HousingPos` so existing plugin configuration can be retained.
 
 ## Features
 
@@ -94,4 +94,4 @@ The repository includes a GitHub Actions workflow to build the project on pushes
 - Internal name: `HousingPos` (kept for existing configuration compatibility)
 - Original project: [Bluefissure/HousingPos](https://github.com/Bluefissure/HousingPos)
 
-This continuation is maintained and redistributed with permission from the original author. That permission is specific to this project and should not be treated as a general license for unrelated reuse.
+Maintainer: **leahminka**. Original author: **Bluefissure**. This continuation is maintained and redistributed with permission from the original author. That permission is specific to this project and should not be treated as a general license for unrelated reuse.
