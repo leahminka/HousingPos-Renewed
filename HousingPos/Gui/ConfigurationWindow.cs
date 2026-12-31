@@ -15,6 +15,8 @@ using Lumina.Excel.Sheets;
 using Dalamud.Interface;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
+using Dalamud.Interface.ImGuiFileDialog;
 using Dalamud.Utility;
 using Dalamud.Logging;
 using Dalamud.Interface.Textures;
@@ -32,6 +34,7 @@ namespace HousingPos.Gui
         private string ImportCategory = string.Empty;
         private int ImportSortMode = 0;
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
+        private readonly FileDialogManager fileDialogManager = new();
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
         {
@@ -58,6 +61,7 @@ namespace HousingPos.Gui
                 ImGui.EndChild();
             }
             ImGui.End();
+            fileDialogManager.Draw();
         }
 
         #region Helper Functions
@@ -321,17 +325,43 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             if (ImGui.Button(_localizer.Localize("Export")))
+                ImGui.OpenPopup("##HousingPosExportOptions");
+            if (ImGui.BeginPopup("##HousingPosExportOptions"))
             {
-                try
+                if (ImGui.MenuItem("Export"))
                 {
-                    string str = JsonConvert.SerializeObject(Config.HousingItemList);
-                    Win32Clipboard.CopyTextToClipboard(str);
-                    Plugin.Log(String.Format(_localizer.Localize("Exported {0} items to your clipboard."), Config.HousingItemList.Count));
+                    try
+                    {
+                        string str = JsonConvert.SerializeObject(Config.HousingItemList);
+                        Win32Clipboard.CopyTextToClipboard(str);
+                        Plugin.Log(String.Format(_localizer.Localize("Exported {0} items to your clipboard."), Config.HousingItemList.Count));
+                    }
+                    catch (Exception e)
+                    {
+                        Plugin.LogError($"Error while exporting items: {e.Message}");
+                    }
                 }
-                catch (Exception e)
+                if (ImGui.MenuItem("Export as File"))
                 {
-                    Plugin.LogError($"Error while exporting items: {e.Message}");
+                    fileDialogManager.SaveFileDialog(
+                        "Export MakePlace Layout",
+                        ".json",
+                        "HousingPos-Layout",
+                        "json",
+                        (ok, filePath) =>
+                        {
+                            if (!ok || string.IsNullOrWhiteSpace(filePath)) return;
+                            try
+                            {
+                                ExportMakePlaceLayout(filePath);
+                            }
+                            catch (Exception e)
+                            {
+                                Plugin.LogError($"Error exporting MakePlace layout: {e.Message}", e.ToString());
+                            }
+                        });
                 }
+                ImGui.EndPopup();
             }
             ImGui.SameLine();
             if (ImGui.Button(_localizer.Localize("Import")))
@@ -380,6 +410,83 @@ namespace HousingPos.Gui
                 Config.Save();
             }
         }
+        private void ExportMakePlaceLayout(string filePath)
+        {
+            if (Config.HousingItemList == null || Config.HousingItemList.Count == 0)
+                throw new InvalidOperationException("There are no housing items to export.");
+
+            var furniture = new List<object>();
+
+            void AddFurniture(HousingItem item)
+            {
+                var rotation = System.Numerics.Quaternion.CreateFromYawPitchRoll(0, 0, -item.Rotate);
+                var properties = new Dictionary<string, object>();
+
+                if (item.Stain != 0)
+                {
+                    var stain = HousingPos.Data.GetExcelSheet<Stain>().GetRow(item.Stain);
+                    uint color = stain.Color;
+                    properties["color"] = $"{(color >> 16) & 0xFF:X2}{(color >> 8) & 0xFF:X2}{color & 0xFF:X2}{(color >> 24) & 0xFF:X2}";
+                }
+                else if (item.MaterialItemKey != 0 &&
+                         HousingPos.Data.GetExcelSheet<Item>().TryGetRow(item.MaterialItemKey, out var materialItem))
+                {
+                    properties["material"] = new { name = materialItem.Name.ToString(), itemId = item.MaterialItemKey };
+                }
+
+                furniture.Add(new
+                {
+                    name = item.Name ?? string.Empty,
+                    itemId = item.ItemKey,
+                    transform = new
+                    {
+                        location = new[] { item.X, item.Z, item.Y },
+                        rotation = new[] { rotation.X, rotation.Y, rotation.Z, rotation.W },
+                        scale = new[] { 1f, 1f, 1f }
+                    },
+                    properties,
+                    attachments = Array.Empty<object>()
+                });
+            }
+
+            foreach (var parent in Config.HousingItemList)
+            {
+                AddFurniture(parent);
+
+                if (parent.children == null || parent.children.Count == 0) continue;
+
+                // Grouped children are stored relative to their parent. Recalculate
+                // a serialized copy so the exported file contains absolute positions
+                // without mutating the user's saved HousingPos configuration.
+                var copy = JsonConvert.DeserializeObject<HousingItem>(JsonConvert.SerializeObject(parent));
+                copy.ReCalcChildrenPos();
+                foreach (var child in copy.children)
+                    AddFurniture(child);
+            }
+
+            var layout = new
+            {
+                playerTransform = new
+                {
+                    location = new[] { 0f, 0f, 0f },
+                    rotation = new[] { 0f, 0f, 0f, 1f },
+                    scale = new[] { 1f, 1f, 1f }
+                },
+                houseSize = string.Empty,
+                interiorScale = 1f,
+                interiorFixture = Array.Empty<object>(),
+                interiorFurniture = furniture,
+                exteriorScale = 1f,
+                exteriorFixture = Array.Empty<object>(),
+                exteriorFurniture = Array.Empty<object>(),
+                properties = new Dictionary<string, object>()
+            };
+
+            var json = JsonConvert.SerializeObject(layout, Formatting.Indented);
+            File.WriteAllText(filePath, json);
+            Plugin.Log($"Exported {furniture.Count} furniture items to MakePlace file: {filePath}");
+        }
+
         private void BDTHSet(int i, HousingItem housingItem)
         {
             Config.SelectedItemIndex = i;
