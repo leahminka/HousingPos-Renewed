@@ -108,38 +108,48 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Checkbox("##hideTooltipsOnOff", ref Config.ShowTooltips)) Config.Save();
 
-            if (!Plugin.PreviewHookAvailable)
+            // Keep the Preview control interactive even when the native hook is unavailable.
+            // The requested setting is persisted separately from the runtime-active state so
+            // enabling it cannot disable normal housing controls or imply that preview is running.
+            bool previewRequested = Plugin.PreviewHookAvailable ? Config.Previewing : Config.PreviewRequested;
+            if (ImGui.Checkbox(_localizer.Localize("Preview"), ref previewRequested))
             {
-                bool unavailablePreview = false;
-                ImGui.BeginDisabled();
-                ImGui.Checkbox(_localizer.Localize("Preview"), ref unavailablePreview);
-                ImGui.EndDisabled();
-                if (ImGui.IsItemHovered())
-                    ImGui.SetTooltip(Plugin.PreviewHookStatus);
-            }
-            else
-            {
-                bool preview = Config.Previewing;
-                if (ImGui.Checkbox(_localizer.Localize("Preview"), ref preview))
+                Config.PreviewRequested = previewRequested;
+                if (Plugin.PreviewHookAvailable)
                 {
                     var currentTerritory = HousingPos.ClientState.TerritoryType;
-                    if (preview)
+                    if (previewRequested)
                     {
                         Config.Previewing = true;
                         if (Config.ShowTooltips)
                             Plugin.Log("House preview is active. Disable Preview to restore your original house.");
                     }
-                    if (!preview)
+                    else if (currentTerritory != Plugin.PreviewTerritory)
                     {
-                        if (currentTerritory != Plugin.PreviewTerritory)
-                            Config.Previewing = false;
-                        else
-                            Plugin.Log(_localizer.Localize("Exit your house to disable preview."));
+                        Config.Previewing = false;
                     }
-                    Config.Save();
+                    else
+                    {
+                        // Keep the active preview state until the player exits the house.
+                        Config.PreviewRequested = true;
+                        Plugin.Log(_localizer.Localize("Exit your house to disable preview."));
+                    }
                 }
+                Config.Save();
+            }
+
+            if (!Plugin.PreviewHookAvailable)
+            {
                 if (Config.ShowTooltips && ImGui.IsItemHovered())
-                    ImGui.SetTooltip(_localizer.Localize("Preview remains active while enabled. Disable Preview to restore your original house."));
+                    ImGui.SetTooltip(Plugin.PreviewHookStatus);
+                ImGui.TextColored(new Vector4(1.0f, 0.65f, 0.2f, 1.0f),
+                    Config.PreviewRequested
+                        ? "Preview is selected but inactive: the housing preview hook is unavailable."
+                        : "Preview is currently unavailable because its housing hook did not initialize.");
+            }
+            else if (Config.ShowTooltips && ImGui.IsItemHovered())
+            {
+                ImGui.SetTooltip(_localizer.Localize("Preview remains active while enabled. Disable Preview to restore your original house."));
             }
 
             if (ImGui.Checkbox(_localizer.Localize("BDTH"), ref Config.BDTH)) Config.Save();
