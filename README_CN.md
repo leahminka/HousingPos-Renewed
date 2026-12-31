@@ -6,9 +6,11 @@ HousingPos Renewed is a Dalamud plugin that reads and saves Final Fantasy XIV ho
 
 ## Installation
 
-Use a Dalamud plugin repository that distributes a correctly packaged build of HousingPos Renewed. The source-code repository itself is not an installable Dalamud plugin repository.
+Add this exact custom repository URL in Dalamud settings under Experimental → Custom Plugin Repositories:
 
-In game, enter `/xhouse` to open the configuration window.
+`https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/master/pluginmaster.json`
+
+In game, enter `/hous` to open the configuration window.
 
 ## Instructions
 
