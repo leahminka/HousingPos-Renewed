@@ -456,7 +456,7 @@ namespace HousingPos.Gui
                         if (entry.Remaining == 0)
                             ImGui.TextColored(new Vector4(0.3f, 0.9f, 0.4f, 1f), $"{entry.Owned}/{entry.Required}");
                         else
-                            ImGui.Text($"{entry.Remaining}");
+                            ImGui.Text($"{entry.Owned}/{entry.Required} (need {entry.Remaining})");
                         ImGui.TableNextColumn();
                         ImGui.TextUnformatted(entry.Source);
                     }
