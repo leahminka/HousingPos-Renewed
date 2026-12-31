@@ -98,10 +98,12 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.BeginCombo("##ArtisanDependency", "Artisan", ImGuiComboFlags.HeightSmall))
             {
-                if (ImGui.Selectable("Artisan GitHub installation"))
+                if (ImGui.Selectable("Artisan"))
                     Util.OpenLink("https://github.com/PunishXIV/Artisan");
-                if (ImGui.Selectable("Puni.sh plugin repository"))
-                    Util.OpenLink("https://love.puni.sh/ment.json");
+                if (ImGui.Selectable("MakePlace"))
+                    Util.OpenLink("https://github.com/jawslouis/MakePlacePlugin");
+                if (ImGui.Selectable("DisPlace"))
+                    Util.OpenLink("https://github.com/Drakansoul/DisPlace");
                 ImGui.EndCombo();
             }
 
