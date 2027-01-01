@@ -580,13 +580,20 @@ namespace HousingPos.Gui
             Config.PlaceY = housingItem.Y;
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
-            // BDTH accepts "/bdth X Y Z rotation" in invariant-culture numbers.
-            // Its command handler interprets rotation as radians and converts it to
-            // degrees internally, so pass the stored radians without conversion here.
+            // Current BDTH upstream still exposes Set through /bdth X Y Z rotation.
+            // The command expects invariant-culture coordinates and rotation in radians.
             string bdthCommand = string.Format(CultureInfo.InvariantCulture,
                 "/bdth {0:R} {1:R} {2:R} {3:R}",
                 housingItem.X, housingItem.Y, housingItem.Z, housingItem.Rotate);
-            HousingPos.CommandManager.ProcessCommand(bdthCommand);
+            try
+            {
+                Plugin.Log($"BDTH Set dispatch: {bdthCommand}");
+                HousingPos.CommandManager.ProcessCommand(bdthCommand);
+            }
+            catch (Exception ex)
+            {
+                Plugin.LogError($"BDTH Set command could not be dispatched: {ex.Message}", ex.ToString());
+            }
             if (housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
             Config.Save();
