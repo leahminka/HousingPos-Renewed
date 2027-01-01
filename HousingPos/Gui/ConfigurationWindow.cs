@@ -236,8 +236,9 @@ namespace HousingPos.Gui
                     Config.HousingItemList[Config.SelectedItemIndex].Z = Config.PlaceZ;
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
+                    ApplySelectedTransform();
                 }
-                Config.Save();
+                else Config.Save();
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -254,11 +255,12 @@ namespace HousingPos.Gui
                     Config.HousingItemList[Config.SelectedItemIndex].Rotate = Config.PlaceRotate;
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
+                    ApplySelectedTransform();
                 }
-                Config.Save();
+                else Config.Save();
             }
 
-            if (ImGui.Button(_localizer.Localize("Cloud Upload")))
+            if (ImGui.Button(_localizer.Localize("Cloud Upload")));
             {
                 Config.UploadItems = Config.HousingItemList;
                 PrepareUpload();
