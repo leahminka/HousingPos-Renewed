@@ -205,7 +205,9 @@ namespace HousingPos.Gui
                     ImGui.SetTooltip("May reduce FPS");
             }
             SyncInGameSelectedFurniture();
+            ImGui.SetWindowFontScale(0.75f);
             ImGui.TextDisabled("↔");
+            ImGui.SetWindowFontScale(1.0f);
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("X:");
             ImGui.SameLine();
@@ -223,7 +225,9 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetWindowFontScale(0.75f);
             ImGui.TextDisabled("↕");
+            ImGui.SetWindowFontScale(1.0f);
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
@@ -241,7 +245,9 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetWindowFontScale(0.75f);
             ImGui.TextDisabled("↗");
+            ImGui.SetWindowFontScale(1.0f);
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Z:");
             ImGui.SameLine();
