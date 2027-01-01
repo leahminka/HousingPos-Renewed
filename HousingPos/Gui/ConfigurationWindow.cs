@@ -375,51 +375,49 @@ namespace HousingPos.Gui
                 {
                     try
                     {
-                        // Parse into a temporary list first. Never replace the active layout
-                        // until the clipboard payload has been validated and translated.
-                        var importedItems = JsonConvert.DeserializeObject<List<HousingItem>>(clipboardText);
-                        if (importedItems != null)
-                        {
-                            if (importedItems.Any(item => item == null))
-                                throw new JsonSerializationException("The layout contains an empty furniture entry.");
+                        // Parse the clipboard once, then dispatch only supported JSON shapes.
+                        // This gives non-JSON clipboard contents (URLs, HTML, plain text) a
+                        // clear error instead of surfacing a misleading JSON parser exception.
+                        var payload = JToken.Parse(clipboardText);
 
+                        if (payload is JArray)
+                        {
+                            var importedItems = payload.ToObject<List<HousingItem>>();
+                            if (importedItems == null || importedItems.Any(item => item == null))
+                                throw new JsonSerializationException("The layout contains an empty or invalid furniture list.");
+
+                            // Keep the active layout untouched until parsing and translation succeed.
                             Plugin.TranslateFurnitureList(ref importedItems);
                             Config.HousingItemList = importedItems;
                             Config.ResetRecord();
                             Config.Save();
                             Plugin.Log(String.Format(_localizer.Localize("Imported {0} items from your clipboard."), Config.HousingItemList.Count));
                         }
+                        else if (payload is JObject legacyPayload && legacyPayload["list"] is JArray)
+                        {
+                            // The legacy importer now builds a temporary list and only commits
+                            // it after the entire Chocobo payload has been processed.
+                            if (!LoadChocoboSave(clipboardText))
+                                Plugin.LogError("The clipboard contains a Chocobo save, but it could not be imported. Your current layout was left unchanged.");
+                        }
                         else
                         {
-                            // A JSON null value is not a layout and must not be passed
-                            // to the legacy importer or allowed to clear the current list.
-                            throw new JsonSerializationException("The clipboard contains JSON null, not a HousingPos layout.");
+                            Plugin.LogError("Unsupported layout data. Copy a HousingPos furniture-list JSON export or a supported Chocobo save to the clipboard, then try Import again. Your current layout was left unchanged.");
                         }
                     }
-                    catch (JsonException jsonException)
+                    catch (JsonException)
                     {
-                        // Only try the legacy Chocobo format when its identifying
-                        // structure is present. Arbitrary or malformed JSON is rejected.
-                        try
-                        {
-                            var legacyPayload = JObject.Parse(clipboardText);
-                            if (legacyPayload["list"] is JArray)
-                            {
-                                LoadChocoboSave(clipboardText);
-                            }
-                            else
-                            {
-                                Plugin.LogError($"Unsupported or invalid layout data: {jsonException.Message}");
-                            }
-                        }
-                        catch (JsonException)
-                        {
-                            Plugin.LogError($"Unsupported or invalid layout data: {jsonException.Message}");
-                        }
+                        var preview = clipboardText.TrimStart();
+                        var sourceType = preview.StartsWith("http", StringComparison.OrdinalIgnoreCase)
+                            ? "a URL"
+                            : preview.StartsWith("<", StringComparison.Ordinal)
+                                ? "HTML or XML"
+                                : "plain text or an unsupported format";
+                        Plugin.LogError($"Clipboard import failed: the clipboard contains {sourceType}, not supported layout JSON. Copy the actual layout data and try again. Your current layout was left unchanged.");
                     }
                     catch (Exception e)
                     {
-                        Plugin.LogError($"Error while importing items: {e.Message}");
+                        Plugin.LogError($"Error while importing items: {e.Message}. Your current layout was left unchanged.");
                     }
                 }
             }
@@ -820,8 +818,13 @@ namespace HousingPos.Gui
         {
             try
             {
-                Config.HousingItemList.Clear();
                 var chocoboInput = JsonConvert.DeserializeObject<ChocoboInput>(str);
+                if (chocoboInput?.list == null)
+                    return false;
+
+                // Build separately so malformed legacy data cannot partially clear
+                // or replace the currently loaded furniture layout.
+                var importedItems = new List<HousingItem>();
                 int failed = 0;
                 int successed = 0;
                 if (iconToFurniture.Count == 0)
@@ -862,12 +865,15 @@ namespace HousingPos.Gui
                         var rotation = oldSave ? (float)(Math.Asin(chocoboItem.Rotation[i]) * 2) : chocoboItem.Rotation[i];
                         if (float.IsNaN(rotation))
                             rotation = 0;
-                        Config.HousingItemList.Add(new HousingItem(
+                        importedItems.Add(new HousingItem(
                             furniture.Value.RowId, furniture.Value.ModelKey, item.RowId, 0, x, y, z, rotation, item.Name.ToString()));
                         successed++;
                     }
-                    Config.ResetRecord();
                 }
+
+                Config.HousingItemList = importedItems;
+                Config.ResetRecord();
+                Config.Save();
                 Plugin.Log(String.Format(_localizer.Localize("Imported {0} chocobo items from your clipboard, {1} failed."), successed, failed));
                 return true;
             }
