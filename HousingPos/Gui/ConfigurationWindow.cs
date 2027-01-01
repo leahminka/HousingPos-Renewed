@@ -462,7 +462,7 @@ namespace HousingPos.Gui
                 }
                 Config.Save();
             }
-            if (ImGui.IsItemHovered())
+            if (Config.ShowTooltips && ImGui.IsItemHovered())
                 ImGui.SetTooltip("Group lets you combine selected furniture into one parent item. Click Group, select the parent furniture first, then select the furniture to attach as children. Click Grouping again to finish. The child furniture keeps its position relative to the parent, so moving the parent moves the whole group.");
 
         }
