@@ -219,12 +219,13 @@ namespace HousingPos
                     return false;
                 }
 
-                // Prefer the same dye, then use the current in-house transform to distinguish copies.
-                // Equally close candidates are ambiguous, so never guess which physical object to move.
-                var matchingDye = candidates.Where(x => x.Stain == item.Stain).ToList();
-                var pool = matchingDye.Count > 0 ? matchingDye : candidates;
-                var ordered = pool.Select(x => new { Object = x, Distance = DistanceSquared(x, item) })
-                    .OrderBy(x => x.Distance).ToList();
+                // Dye is deliberately ignored: furniture matching is based on furniture
+                // identity and current in-house position only.
+                // Equally close candidates are ambiguous, so never guess which object to move.
+                var ordered = candidates
+                    .Select(x => new { Object = x, Distance = DistanceSquared(x, item) })
+                    .OrderBy(x => x.Distance)
+                    .ToList();
                 var match = ordered[0].Object;
                 if (ordered.Count > 1 && Math.Abs(ordered[1].Distance - ordered[0].Distance) <= 0.0001f)
                 {
