@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using HousingPos.Objects;
 using System.Numerics;
 using Newtonsoft.Json;
@@ -23,8 +24,8 @@ namespace HousingPos.Gui
 
         protected override void DrawUi()
         {
-            ImGui.SetNextWindowSize(new Vector2(520, 340), ImGuiCond.FirstUseEver);
-            ImGui.SetNextWindowSizeConstraints(new Vector2(360, 220), new Vector2(1800, 1400));
+            ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(520, 340), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSizeConstraints(ImGuiHelpers.ScaledVector2(360, 220), ImGuiHelpers.ScaledVector2(1800, 1400));
             bool open = Config.MaterialListVisible;
             bool expanded = ImGui.Begin("Housing Materials", ref open, ImGuiWindowFlags.None);
             if (open != Config.MaterialListVisible)
