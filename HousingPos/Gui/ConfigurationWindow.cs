@@ -848,7 +848,7 @@ namespace HousingPos.Gui
                     focusNumericEditControl = false;
                 }
 
-                ImGui.InputFloat(id, ref value, step, fastStep);
+                ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
                 value = Math.Max(minimum, Math.Min(maximum, value));
                 if (ImGui.IsItemDeactivatedAfterEdit())
                 {
