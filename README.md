@@ -6,8 +6,8 @@ A re-imagining of [Bluefissure's HousingPos](https://github.com/Bluefissure/Hous
 
 ## Features
 
-- Upload housing layouts to a compatible cloud service, with tags and housing size/type.
-- Browse and download cloud layouts, with search, category and size filters, and sorting.
+- Upload housing layouts to the HousingPos Renewed cloud server, with tags and housing size/type.
+- Browse and download shared layouts, with search, category and size filters, and sorting.
 - Save, import, and export complete furniture layouts.
 - Export layouts as MakePlace-compatible JSON files.
 - Preview layouts locally before making changes to your actual house.
@@ -31,7 +31,7 @@ Once added, updates are delivered through Dalamud using the same repository.
 
 ## Cloud layouts
 
-Cloud Upload and Cloud Download use a compatible HousingPos cloud service. The cloud service is required for sharing and browsing online layouts; local layout tools can still be used without it.
+Cloud uploads are available again through a cloud server set up and maintained for HousingPos Renewed. Upload layouts to share them, or browse and download layouts already on the server.
 
 ## Preview
 
@@ -39,7 +39,7 @@ Preview displays a saved layout locally in your game client. It does not change 
 
 ## Compatibility
 
-HousingPos Renewed is a Dalamud plugin targeting API level 15. A compatible FFXIV and Dalamud installation is required. Cloud access and some game-specific features depend on external services or game-version support.
+HousingPos Renewed is a Dalamud plugin targeting API level 15. A compatible FFXIV and Dalamud installation is required. Cloud uploads and downloads use the HousingPos Renewed server.
 
 ## Credits
 
