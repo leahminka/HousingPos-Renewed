@@ -346,26 +346,6 @@ namespace HousingPos.Gui
                 if (ImGui.MenuItem("Export as File"))
                 {
                     fileDialogManager.SaveFileDialog(
-                        "Export MakePlace Layout",
-                        ".json",
-                        "HousingPos-Layout",
-                        "json",
-                        (ok, filePath) =>
-                        {
-                            if (!ok || string.IsNullOrWhiteSpace(filePath)) return;
-                            try
-                            {
-                                ExportMakePlaceLayout(filePath);
-                            }
-                            catch (Exception e)
-                            {
-                                Plugin.LogError($"Error exporting MakePlace layout: {e.Message}", e.ToString());
-                            }
-                        });
-                }
-                if (ImGui.MenuItem("Export as File"))
-                {
-                    fileDialogManager.SaveFileDialog(
                         "Export complete HousingPos layout",
                         ".json",
                         "HousingPos-Layout",
