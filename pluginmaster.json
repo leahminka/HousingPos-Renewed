@@ -4,7 +4,7 @@
     "Name": "HousingPos Renewed",
     "Punchline": "Save, share, and preview FFXIV housing layouts.",
     "Description": "Read housing furniture lists, save and restore layouts, organize furniture groups, draw layout markers, and preview decoration plans locally. Preview mode intercepts the client-side housing load and does not submit permanent furniture placements to the game server.",
-    "Changelog": "v1.5.27: MakePlace JSON layout import is now supported. JSON format is detected from file contents rather than filename, and existing HousingPos JSON imports remain supported. Import validation protects the current layout from failed imports.",
+    "Changelog": "v1.5.28: Fixed Rotate Furniture mode detection for Set operations. Set All no longer requires an initial furniture selection, and Draw on Screen Set uses the corrected shared mode check.",
     "InternalName": "HousingPos",
     "AssemblyVersion": "1.5.27.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
