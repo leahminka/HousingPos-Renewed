@@ -231,7 +231,7 @@ namespace HousingPos.Gui
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -247,7 +247,7 @@ namespace HousingPos.Gui
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -266,7 +266,7 @@ namespace HousingPos.Gui
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
             }
 
             if (transformSavePending && transformInputDeactivatedThisFrame)
