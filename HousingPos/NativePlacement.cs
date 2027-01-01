@@ -190,7 +190,54 @@ namespace HousingPos
             }
         }
 
-        public bool TrySetSelected(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
+        // Global UI Set intentionally targets the furniture currently selected through
+        // the game's native interface. The selected object is the user's explicit target;
+        // do not reject it because its runtime FurnitureKey differs from the saved layout
+        // entry's key (keys can differ across imported/rebuilt layouts).
+        public bool TrySetSelected(HousingItem item, out string error)
+        {
+            error = null;
+            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
+            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+            if (item == null) { error = "No layout entry is selected."; return false; }
+            try
+            {
+                var structure = GetStructure();
+                var module = GetModule();
+                var manager = GetManager(module);
+                if (!CanPlace(structure) || manager == null)
+                {
+                    error = "Enter Rotate Furniture mode and select the furniture you want to move.";
+                    return false;
+                }
+
+                var selected = module->Outdoor != null ? manager->OutdoorActive : manager->IndoorActive;
+                if (selected == null || selected->Item == null)
+                {
+                    error = "No furniture is selected. Select the target furniture in-game first.";
+                    return false;
+                }
+
+                var previousFlags = CapturePlacementFlags();
+                var restoreFlags = HasPlaceAnywhereFlags;
+                try
+                {
+                    SetPlaceAnywhere(true);
+                    PlaceObject(structure, (IntPtr)selected->Item, item);
+                }
+                finally
+                {
+                    if (restoreFlags) RestorePlacementFlags(previousFlags);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "Native Set failed: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native Global UI individual Set failed.");
+                return false;
+            }
+        }
 
         // Draw on Screen buttons are attached to layout entries, not to the game's
         // currently selected furniture. Resolve the matching live housing object by
