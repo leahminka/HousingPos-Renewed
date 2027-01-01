@@ -842,7 +842,7 @@ namespace HousingPos.Gui
                 item.ReCalcChildrenPos();
 
             string error = null;
-            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TryUpdateLayoutItem(item, out error))
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TryUpdateLayoutItem(item, Config.HousingItemList, out error))
                 Plugin.LogError(error ?? "Could not update the selected furniture. Enter Rotate Furniture mode.");
             transformSavePending = true;
         }
