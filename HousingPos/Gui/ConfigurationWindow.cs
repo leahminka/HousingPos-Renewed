@@ -231,6 +231,13 @@ namespace HousingPos.Gui
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
+            // A compact, informational marker above the Y value control.
+            var yValuePosition = ImGui.GetCursorScreenPos();
+            ImGui.SetCursorScreenPos(new Vector2(yValuePosition.X, yValuePosition.Y - ImGui.GetFrameHeightWithSpacing()));
+            ImGui.Button("!##TransformInputHelp", new Vector2(16f * ImGuiHelpers.GlobalScale, 0));
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip("drag numbers to slide, double click for input");
+            ImGui.SetCursorScreenPos(yValuePosition);
             ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
             if (DrawTransformInput("##placeY", ref Config.PlaceY, 0.01f, 0.1f))
             {
