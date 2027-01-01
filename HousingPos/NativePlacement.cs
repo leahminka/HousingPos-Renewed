@@ -101,9 +101,17 @@ namespace HousingPos
             module == null ? null : (module->Outdoor != null ? module->Outdoor : module->Indoor);
         private bool CanPlace(HousingStructure* structure) => structure != null && structure->Mode == 2 && structure->ActiveItem != null;
 
-        private List<(IntPtr Pointer, HousingGameObject* Object)> GetObjects(HousingObjectManager* manager)
+        private struct PlacedObjectRef
         {
-            var result = new List<(IntPtr, HousingGameObject*)>();
+            public IntPtr Pointer;
+            public IntPtr ItemPointer;
+            public uint FurnitureKey;
+            public float X, Y, Z;
+        }
+
+        private List<PlacedObjectRef> GetObjects(HousingObjectManager* manager)
+        {
+            var result = new List<PlacedObjectRef>();
             if (manager == null) return result;
             var pointers = (ulong*)((byte*)manager + 0x11260);
             for (int i = 0; i < 600; i++)
@@ -111,7 +119,13 @@ namespace HousingPos
                 if (pointers[i] == 0) continue;
                 var obj = (HousingGameObject*)pointers[i];
                 if (obj != null && obj->Item != null && obj->FurnitureKey != 0)
-                    result.Add(((IntPtr)obj, obj));
+                    result.Add(new PlacedObjectRef
+                    {
+                        Pointer = (IntPtr)obj,
+                        ItemPointer = (IntPtr)obj->Item,
+                        FurnitureKey = obj->FurnitureKey,
+                        X = obj->X, Y = obj->Y, Z = obj->Z
+                    });
             }
             return result;
         }
@@ -185,15 +199,14 @@ namespace HousingPos
                 foreach (var target in targets)
                 {
                     if (target.FurnitureKey == 0) { unmatched++; continue; }
-                    var match = available.Where(x => x.Object->FurnitureKey == target.FurnitureKey)
+                    var match = available.Where(x => x.FurnitureKey == target.FurnitureKey)
                         .OrderBy(x =>
                         {
-                            var obj = x.Object;
-                            var dx = obj->X - target.X; var dy = obj->Y - target.Y; var dz = obj->Z - target.Z;
+                            var dx = x.X - target.X; var dy = x.Y - target.Y; var dz = x.Z - target.Z;
                             return dx * dx + dy * dy + dz * dz;
                         }).FirstOrDefault();
                     if (match.Pointer == IntPtr.Zero) { unmatched++; continue; }
-                    queue.Enqueue((target, (IntPtr)match.Object->Item));
+                    queue.Enqueue((target, match.ItemPointer));
                     available.RemoveAll(x => x.Pointer == match.Pointer);
                 }
                 total = targets.Count; completed = placed = failed = 0;
@@ -231,7 +244,7 @@ namespace HousingPos
                 var manager = GetManager(GetModule());
                 if (!CanPlace(structure) || manager == null)
                     throw new InvalidOperationException("Rotate Furniture mode is no longer active.");
-                if (!GetObjects(manager).Any(x => x.Pointer == next.Pointer))
+                if (!GetObjects(manager).Any(x => x.ItemPointer == next.Pointer))
                     throw new InvalidOperationException("The matched furniture object is no longer present.");
                 PlaceObject(structure, next.Pointer, next.Item);
                 placed++;
