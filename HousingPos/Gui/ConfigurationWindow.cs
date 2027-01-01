@@ -189,6 +189,8 @@ namespace HousingPos.Gui
                 if (Config.ShowTooltips && ImGui.IsItemHovered())
                     ImGui.SetTooltip(_localizer.Localize("Undo the on-screen setting."));
                 ImGui.TextUnformatted(_localizer.Localize("Drawing Distance:"));
+                if (Config.ShowTooltips && ImGui.IsItemHovered())
+                    ImGui.SetTooltip(_localizer.Localize("Only draw items within this distance to your character. (0 for unlimited)"));
                 ImGui.SetNextItemWidth(140f * ImGuiHelpers.GlobalScale);
                 if (ImGui.DragFloat("##DrawDistance", ref Config.DrawDistance, 0.1f, 0f, 52f))
                 {
@@ -838,8 +840,8 @@ namespace HousingPos.Gui
 
         private bool DrawTransformInput(string id, ref float value, float step, float fastStep, float minimum = float.MinValue, float maximum = float.MaxValue)
         {
-            // DragFloat provides the intended single-click horizontal drag behavior.
-            // A deliberate double-click switches the same control into text-entry mode.
+            // Apply DragFloat changes while the user is dragging so the selected
+            // furniture visibly follows the control. Double-click enables text entry.
             if (string.Equals(numericEditControlId, id, StringComparison.Ordinal))
             {
                 if (focusNumericEditControl)
@@ -848,17 +850,15 @@ namespace HousingPos.Gui
                     focusNumericEditControl = false;
                 }
 
-                ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
+                bool changed = ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
                 value = Math.Max(minimum, Math.Min(maximum, value));
-                if (ImGui.IsItemDeactivatedAfterEdit())
-                {
+                if (ImGui.IsItemDeactivated())
                     numericEditControlId = null;
-                    return true;
-                }
-                return false;
+
+                return changed;
             }
 
-            ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
+            bool dragChanged = ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
             value = Math.Max(minimum, Math.Min(maximum, value));
 
             if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
@@ -867,8 +867,7 @@ namespace HousingPos.Gui
                 focusNumericEditControl = true;
             }
 
-            // Apply the native transform only once, after the drag is released.
-            return ImGui.IsItemDeactivatedAfterEdit();
+            return dragChanged;
         }
 
         private void DrawRow(int i, HousingItem housingItem, int childIndex = -1)
@@ -957,8 +956,6 @@ namespace HousingPos.Gui
                     Config.Save();
                 }
                 ImGui.SameLine();
-                ImGui.SetNextItemWidth(140f * ImGuiHelpers.GlobalScale);
-                ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
                 if (!string.IsNullOrEmpty(Plugin.NativePlacement.ProgressText))
                 {
                     ImGui.SameLine();
@@ -980,6 +977,11 @@ namespace HousingPos.Gui
                     ImGui.EndPopup();
                 }
             }
+
+            // Keep search available even when native placement is unavailable or Set All is running.
+            ImGui.SameLine();
+            ImGui.SetNextItemWidth(140f * ImGuiHelpers.GlobalScale);
+            ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
 
             // name, x, y, z, rotation, color, set
             int columns = 6;
@@ -1109,7 +1111,7 @@ namespace HousingPos.Gui
                 var housingItem = Config.HousingItemList[i];
                 var itemPos = new Vector3(housingItem.X, housingItem.Y, housingItem.Z);
                 if (Config.HiddenScreenItemHistory.IndexOf(i) >= 0) continue;
-                if ((playerPos - itemPos).Length() > Config.DrawDistance)
+                if (Config.DrawDistance > 0f && (playerPos - itemPos).Length() > Config.DrawDistance)
                     continue;
                 var displayName = housingItem.Name;
                 if (HousingPos.GameGui.WorldToScreen(itemPos, out var screenCoords))
