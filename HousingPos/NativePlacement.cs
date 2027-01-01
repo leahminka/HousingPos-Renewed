@@ -45,6 +45,8 @@ namespace HousingPos
         [StructLayout(LayoutKind.Explicit)] private struct LayoutWorld { [FieldOffset(0x40)] public HousingStructure* Structure; }
         [StructLayout(LayoutKind.Explicit)] private struct HousingModule
         {
+            // ReMakePlace's HousingModule.currentTerritory is the active manager at offset 0.
+            [FieldOffset(0x00)] public HousingObjectManager* Current;
             [FieldOffset(0x08)] public HousingObjectManager* Outdoor;
             [FieldOffset(0x10)] public HousingObjectManager* Indoor;
         }
@@ -116,7 +118,7 @@ namespace HousingPos
             return world == null ? null : world->Structure;
         }
         private HousingObjectManager* GetManager(HousingModule* module) =>
-            module == null ? null : (module->Outdoor != null ? module->Outdoor : module->Indoor);
+            module == null ? null : module->Current;
         private bool CanPlace(HousingStructure* structure) => structure != null && structure->Mode == 2 && structure->ActiveItem != null;
 
         private struct PlacedObjectRef
@@ -198,13 +200,17 @@ namespace HousingPos
                     error = "Enter Rotate Furniture mode and select the furniture you want to move.";
                     return false;
                 }
-                var selected = manager->OutdoorActive != null ? manager->OutdoorActive : manager->IndoorActive;
-                if (selected == null || selected->Item == null)
+                // The selected HousingItemStruct is exposed directly by HousingStructure.ActiveItem.
+                // Match it back to its owning game object instead of relying on stale manager
+                // IndoorActive/OutdoorActive pointers.
+                var activeItemPointer = (IntPtr)structure->ActiveItem;
+                var selected = GetObjects(manager).FirstOrDefault(x => x.ItemPointer == activeItemPointer);
+                if (selected.Pointer == IntPtr.Zero)
                 {
                     error = "No furniture is selected. Select the target furniture in-game first.";
                     return false;
                 }
-                if (item == null || selected->FurnitureKey != item.FurnitureKey)
+                if (item == null || selected.FurnitureKey != item.FurnitureKey)
                 {
                     error = "The selected in-game furniture does not match this layout entry.";
                     return false;
@@ -214,7 +220,7 @@ namespace HousingPos
                 try
                 {
                     SetPlaceAnywhere(true);
-                    PlaceObject(structure, (IntPtr)selected->Item, item);
+                    PlaceObject(structure, selected.ItemPointer, item);
                 }
                 finally
                 {
