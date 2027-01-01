@@ -190,10 +190,8 @@ namespace HousingPos
             }
         }
 
-        // Global UI Set must use the exact native item currently selected by the game.
-        // HousingStructure.ActiveItem is the authoritative selection; the manager's
-        // IndoorActive/OutdoorActive slots can retain stale pointers and must not be used
-        // as a fallback because that can move a different piece of furniture.
+        // Individual Set resolves the physical furniture object from the selected layout
+        // entry. It does not depend on a manually targeted or potentially stale game selection.
         // Compatibility entry point: individual Set resolves the matching live furniture object from the layout entry.
         public bool TrySetSelected(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
 
