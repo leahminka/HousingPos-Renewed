@@ -224,7 +224,7 @@ namespace HousingPos.Gui
                 else transformSavePending = true;
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.SetWindowFontScale(1.0f);
             ImGui.TextColored(new Vector4(1f, 1f, 1f, 1f), "↕");
             ImGui.SetWindowFontScale(1.0f);
@@ -244,7 +244,7 @@ namespace HousingPos.Gui
                 else transformSavePending = true;
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.SetWindowFontScale(1.0f);
             ImGui.TextColored(new Vector4(1f, 1f, 1f, 1f), "↗");
             ImGui.SetWindowFontScale(1.0f);
@@ -264,7 +264,7 @@ namespace HousingPos.Gui
                 else transformSavePending = true;
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.Text(_localizer.Localize("Rotate:"));
             ImGui.SameLine();
             ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
