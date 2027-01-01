@@ -395,7 +395,7 @@ namespace HousingPos
             IsRunning = false; queue.Clear();
             if (placeAnywhereWasChanged)
             {
-                try { SetPlaceAnywhere(restorePlaceAnywhere); }
+                try { RestorePlacementFlags(restorePlaceAnywhere); }
                 catch (Exception ex) { HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to restore housing placement flags."); }
                 placeAnywhereWasChanged = false;
             }
@@ -417,7 +417,7 @@ namespace HousingPos
             if (disposed) return;
             if (placeAnywhereWasChanged)
             {
-                try { SetPlaceAnywhere(restorePlaceAnywhere); }
+                try { RestorePlacementFlags(restorePlaceAnywhere); }
                 catch (Exception ex) { HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to restore placement flags during plugin shutdown."); }
                 placeAnywhereWasChanged = false;
             }
