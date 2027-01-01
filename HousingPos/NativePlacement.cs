@@ -388,17 +388,27 @@ namespace HousingPos
                     return false;
                 }
 
-                var previousFlags = CapturePlacementFlags();
-                var restoreFlags = HasPlaceAnywhereFlags;
-                try
+                // Update the already-resolved physical object directly. Calling the
+                // game's select/place hooks for every drag update replays the placement
+                // interaction repeatedly and can make slider movement click through
+                // into the game world. The object and its native item transform are
+                // both updated so the visible furniture follows the controls in real time.
+                var liveObject = (HousingGameObject*)liveMatches[0].Pointer;
+                HousingItemStruct* liveItem = liveObject == null ? null : liveObject->Item;
+                if (liveObject == null || liveItem == null ||
+                    (IntPtr)liveItem != selectedTransformItemPointer)
                 {
-                    SetPlaceAnywhere(true);
-                    PlaceObject(structure, selectedTransformItemPointer, item, true);
+                    selectedTransformItemPointer = IntPtr.Zero;
+                    selectedTransformFurnitureKey = 0;
+                    error = "The selected furniture is no longer available. Use Set to select it again.";
+                    return false;
                 }
-                finally
-                {
-                    if (restoreFlags) RestorePlacementFlags(previousFlags);
-                }
+
+                liveItem->Position = new Vector3(item.X, item.Y, item.Z);
+                liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, item.Rotate);
+                liveObject->X = item.X;
+                liveObject->Y = item.Y;
+                liveObject->Z = item.Z;
 
                 return true;
             }

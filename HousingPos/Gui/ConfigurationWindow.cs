@@ -45,6 +45,8 @@ namespace HousingPos.Gui
         private string materialListStatus = string.Empty;
         private string numericEditControlId = null;
         private bool focusNumericEditControl = false;
+        private bool transformSavePending = false;
+        private bool transformInputDeactivatedThisFrame = false;
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
         {
@@ -100,6 +102,7 @@ namespace HousingPos.Gui
         #region Basic UI
         private void DrawGeneralSettings()
         {
+            transformInputDeactivatedThisFrame = false;
             ImGui.TextUnformatted("HousingPos Renewed");
             ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - (225 * ImGuiHelpers.GlobalScale));
             ImGui.SetNextItemWidth(112 * ImGuiHelpers.GlobalScale);
@@ -212,7 +215,7 @@ namespace HousingPos.Gui
                             Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -228,7 +231,7 @@ namespace HousingPos.Gui
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -244,7 +247,7 @@ namespace HousingPos.Gui
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -263,7 +266,13 @@ namespace HousingPos.Gui
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
-                else Config.Save();
+                else transformSavePending = true;
+            }
+
+            if (transformSavePending && transformInputDeactivatedThisFrame)
+            {
+                Config.Save();
+                transformSavePending = false;
             }
 
             if (ImGui.Button(_localizer.Localize("Cloud Upload")))
@@ -835,7 +844,7 @@ namespace HousingPos.Gui
             string error = null;
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TryUpdateLayoutItem(item, out error))
                 Plugin.LogError(error ?? "Could not update the selected furniture. Enter Rotate Furniture mode.");
-            Config.Save();
+            transformSavePending = true;
         }
 
         private bool DrawTransformInput(string id, ref float value, float step, float fastStep, float minimum = float.MinValue, float maximum = float.MaxValue)
@@ -853,13 +862,18 @@ namespace HousingPos.Gui
                 bool changed = ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
                 value = Math.Max(minimum, Math.Min(maximum, value));
                 if (ImGui.IsItemDeactivated())
+                {
                     numericEditControlId = null;
+                    transformInputDeactivatedThisFrame = true;
+                }
 
                 return changed;
             }
 
             bool dragChanged = ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
             value = Math.Max(minimum, Math.Min(maximum, value));
+            if (ImGui.IsItemDeactivated())
+                transformInputDeactivatedThisFrame = true;
 
             if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
             {
