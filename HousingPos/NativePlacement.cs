@@ -45,6 +45,8 @@ namespace HousingPos
         [StructLayout(LayoutKind.Explicit)] private struct LayoutWorld { [FieldOffset(0x40)] public HousingStructure* Structure; }
         [StructLayout(LayoutKind.Explicit)] private struct HousingModule
         {
+            // ReMakePlace's HousingModule.currentTerritory is the active manager at offset 0.
+            [FieldOffset(0x00)] public HousingObjectManager* Current;
             [FieldOffset(0x08)] public HousingObjectManager* Outdoor;
             [FieldOffset(0x10)] public HousingObjectManager* Indoor;
         }
@@ -116,7 +118,7 @@ namespace HousingPos
             return world == null ? null : world->Structure;
         }
         private HousingObjectManager* GetManager(HousingModule* module) =>
-            module == null ? null : (module->Outdoor != null ? module->Outdoor : module->Indoor);
+            module == null ? null : module->Current;
         private bool CanPlace(HousingStructure* structure) => structure != null && structure->Mode == 2 && structure->ActiveItem != null;
 
         private struct PlacedObjectRef
@@ -198,7 +200,12 @@ namespace HousingPos
                     error = "Enter Rotate Furniture mode and select the furniture you want to move.";
                     return false;
                 }
-                var selected = manager->OutdoorActive != null ? manager->OutdoorActive : manager->IndoorActive;
+                // ReMakePlace resolves the selected game object from the active manager's
+                // IndoorActiveObject / OutdoorActiveObject pointer. HousingStructure.ActiveItem
+                // is the transform data used by the placement functions; it is not a reliable
+                // way to discover the owning HousingGameObject through the object-list scan.
+                var module = GetModule();
+                var selected = module->Outdoor != null ? manager->OutdoorActive : manager->IndoorActive;
                 if (selected == null || selected->Item == null)
                 {
                     error = "No furniture is selected. Select the target furniture in-game first.";

@@ -255,6 +255,14 @@ namespace HousingPos.Gui
                 }
                 Config.Save();
             }
+
+            // Compact furniture search, centered immediately below the Rotate value.
+            float furnitureSearchWidth = 140f * ImGuiHelpers.GlobalScale;
+            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0f,
+                (ImGui.GetContentRegionAvail().X - furnitureSearchWidth) / 2f));
+            ImGui.SetNextItemWidth(furnitureSearchWidth);
+            ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
+
             if (ImGui.Button(_localizer.Localize("Cloud Upload")))
             {
                 Config.UploadItems = Config.HousingItemList;
@@ -362,6 +370,27 @@ namespace HousingPos.Gui
                             }
                         });
                 }
+                if (ImGui.MenuItem("Export HousingPos JSON"))
+                {
+                    fileDialogManager.SaveFileDialog(
+                        "Export complete HousingPos layout",
+                        ".json",
+                        "HousingPos-Layout",
+                        "json",
+                        (ok, filePath) =>
+                        {
+                            if (!ok || string.IsNullOrWhiteSpace(filePath)) return;
+                            try
+                            {
+                                File.WriteAllText(filePath, JsonConvert.SerializeObject(Config.HousingItemList, Formatting.Indented));
+                                Plugin.Log($"Exported complete HousingPos layout ({Config.HousingItemList.Count} top-level items) to: {filePath}");
+                            }
+                            catch (Exception e)
+                            {
+                                Plugin.LogError($"Error exporting HousingPos layout: {e.Message}", e.ToString());
+                            }
+                        });
+                }
                 ImGui.EndPopup();
             }
             ImGui.SameLine();
@@ -422,11 +451,18 @@ namespace HousingPos.Gui
                     }
                 }
             }
-            // Keep furniture search on the bottom control row, left of Create List.
-            // The remaining width adapts to the current window width and UI scale.
-            ImGui.SetNextItemWidth(Math.Max(120 * ImGuiHelpers.GlobalScale,
-                ImGui.GetContentRegionAvail().X - (270 * ImGuiHelpers.GlobalScale)));
-            ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
+            ImGui.SameLine();
+            if (ImGui.Button("Import from File"))
+            {
+                fileDialogManager.OpenFileDialog(
+                    "Import complete HousingPos layout",
+                    ".json",
+                    (ok, filePath) =>
+                    {
+                        if (ok && !string.IsNullOrWhiteSpace(filePath))
+                            ImportHousingPosLayoutFromFile(filePath);
+                    });
+            }
             ImGui.SameLine(ImGui.GetColumnWidth() - (260 * ImGuiHelpers.GlobalScale));
             if (ImGui.Button("Create List"))
             {
@@ -564,6 +600,46 @@ namespace HousingPos.Gui
             var json = JsonConvert.SerializeObject(layout, Formatting.Indented);
             File.WriteAllText(filePath, json);
             Plugin.Log($"Exported {furniture.Count} furniture items to MakePlace file: {filePath}");
+        }
+
+        private static bool IsValidImportedHousingItem(HousingItem item)
+        {
+            if (item == null || item.FurnitureKey == 0 || item.ItemKey == 0)
+                return false;
+            if (!float.IsFinite(item.X) || !float.IsFinite(item.Y) ||
+                !float.IsFinite(item.Z) || !float.IsFinite(item.Rotate) ||
+                !float.IsFinite(item.relative.X) || !float.IsFinite(item.relative.Y) ||
+                !float.IsFinite(item.relative.Z) || !float.IsFinite(item.relative.W))
+                return false;
+            return item.children != null && item.children.All(IsValidImportedHousingItem);
+        }
+
+        private void ImportHousingPosLayoutFromFile(string filePath)
+        {
+            try
+            {
+                string json = File.ReadAllText(filePath);
+                var payload = JToken.Parse(json);
+                if (payload is not JArray)
+                    throw new JsonSerializationException("The selected file is not a HousingPos furniture-list JSON array.");
+
+                var importedItems = payload.ToObject<List<HousingItem>>();
+                if (importedItems == null || importedItems.Count == 0 ||
+                    importedItems.Any(item => !IsValidImportedHousingItem(item)))
+                    throw new JsonSerializationException("The file contains an empty layout or invalid furniture data.");
+
+                // This is HousingPos's own export format: its furniture identifiers,
+                // names, grouping, and relative transforms are already serialized. Do not
+                // run the legacy name translator here because it can filter valid entries.
+                Config.HousingItemList = importedItems;
+                Config.ResetRecord();
+                Config.Save();
+                Plugin.Log($"Imported complete HousingPos layout with {importedItems.Count} top-level furniture items from: {filePath}");
+            }
+            catch (Exception e)
+            {
+                Plugin.LogError($"Could not import HousingPos JSON: {e.Message}. Your current layout was left unchanged.", e.ToString());
+            }
         }
 
         private void PrepareUpload()
@@ -1217,7 +1293,7 @@ namespace HousingPos.Gui
                     ImGui.Separator();
 
                     ImGui.TextUnformatted("Upload name *");
-                    ImGui.SetNextItemWidth(-1);
+                    ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
                     ImGui.InputText("##UploadName", ref Config.UploadName, 255);
                     ImGui.TextDisabled("Required — give this layout a name.");
 
@@ -1255,7 +1331,7 @@ namespace HousingPos.Gui
 
                     ImGui.Spacing();
                     ImGui.TextUnformatted("Custom tag (optional)");
-                    ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - (68 * ImGuiHelpers.GlobalScale));
+                    ImGui.SetNextItemWidth(150 * ImGuiHelpers.GlobalScale);
                     ImGui.InputText("##CustomUploadTag", ref CustomTag, 40);
                     ImGui.SameLine();
                     if (ImGui.Button("Add##CustomUploadTag") && !string.IsNullOrWhiteSpace(CustomTag))
@@ -1285,7 +1361,7 @@ namespace HousingPos.Gui
                     if (!Config.Anonymous)
                     {
                         ImGui.TextUnformatted("Uploader name");
-                        ImGui.SetNextItemWidth(-1);
+                        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
                         ImGui.InputText("##Uploader", ref Config.Uploader, 255);
                     }
                     else
@@ -1294,23 +1370,6 @@ namespace HousingPos.Gui
                     }
 
                     ImGui.Text($"Layout contains {Config.UploadItems.Count} items.");
-                    if (ImGui.Button("Advanced server settings"))
-                        ImGui.OpenPopup("##CloudAdvancedSettings");
-                    if (ImGui.BeginPopup("##CloudAdvancedSettings"))
-                    {
-                        ImGui.TextUnformatted("Advanced cloud configuration");
-                        ImGui.Separator();
-                        ImGui.TextUnformatted("Server address");
-                        ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
-                        if (ImGui.InputText("##ServerAddr", ref Config.DefaultCloudUri, 255))
-                            Config.Save();
-                        ImGui.TextUnformatted("MD5 salt");
-                        ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
-                        if (ImGui.InputText("##Md5Salt", ref Config.Md5Salt, 255))
-                            Config.Save();
-                        ImGui.TextDisabled("Change these only if you are configuring a different compatible cloud server.");
-                        ImGui.EndPopup();
-                    }
 
                     ImGui.Spacing();
                     bool validName = !string.IsNullOrWhiteSpace(Config.UploadName);
@@ -1373,6 +1432,25 @@ namespace HousingPos.Gui
                     {
                         PrepareUpload();
                         CanUpload = false;
+                    }
+
+                    // Keep advanced server configuration directly beneath Upload Layout.
+                    if (ImGui.Button("Advanced server settings"))
+                        ImGui.OpenPopup("##CloudAdvancedSettings");
+                    if (ImGui.BeginPopup("##CloudAdvancedSettings"))
+                    {
+                        ImGui.TextUnformatted("Advanced cloud configuration");
+                        ImGui.Separator();
+                        ImGui.TextUnformatted("Server address");
+                        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+                        if (ImGui.InputText("##ServerAddr", ref Config.DefaultCloudUri, 255))
+                            Config.Save();
+                        ImGui.TextUnformatted("MD5 salt");
+                        ImGui.SetNextItemWidth(220 * ImGuiHelpers.GlobalScale);
+                        if (ImGui.InputText("##Md5Salt", ref Config.Md5Salt, 255))
+                            Config.Save();
+                        ImGui.TextDisabled("Change these only if you are configuring a different compatible cloud server.");
+                        ImGui.EndPopup();
                     }
 
                     Config.Save();
