@@ -628,11 +628,9 @@ namespace HousingPos.Gui
                     importedItems.Any(item => !IsValidImportedHousingItem(item)))
                     throw new JsonSerializationException("The file contains an empty layout or invalid furniture data.");
 
-                // Keep the current layout untouched unless parsing, validation, and ID translation all succeed.
-                Plugin.TranslateFurnitureList(ref importedItems);
-                if (importedItems.Any(item => !IsValidImportedHousingItem(item)))
-                    throw new JsonSerializationException("Furniture validation failed after item translation.");
-
+                // This is HousingPos's own export format: its furniture identifiers,
+                // names, grouping, and relative transforms are already serialized. Do not
+                // run the legacy name translator here because it can filter valid entries.
                 Config.HousingItemList = importedItems;
                 Config.ResetRecord();
                 Config.Save();
