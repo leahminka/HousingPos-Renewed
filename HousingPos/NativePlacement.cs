@@ -221,17 +221,32 @@ namespace HousingPos
                     return false;
                 }
 
-                var match = candidates.Where(x => x.Stain == item.Stain)
-                    .OrderBy(x => DistanceSquared(x, item)).FirstOrDefault();
-                if (match.Pointer == IntPtr.Zero)
-                    match = candidates.OrderBy(x => DistanceSquared(x, item)).First();
+                // Prefer the same dye, then use the current in-house transform to distinguish copies.
+                // Equally close candidates are ambiguous, so never guess which physical object to move.
+                var matchingDye = candidates.Where(x => x.Stain == item.Stain).ToList();
+                var pool = matchingDye.Count > 0 ? matchingDye : candidates;
+                var ordered = pool.Select(x => new { Object = x, Distance = DistanceSquared(x, item) })
+                    .OrderBy(x => x.Distance).ToList();
+                var match = ordered[0].Object;
+                if (ordered.Count > 1 && Math.Abs(ordered[1].Distance - ordered[0].Distance) <= 0.0001f)
+                {
+                    error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
+                    return false;
+                }
+
+                var liveMatches = GetObjects(manager).Where(x => x.ItemPointer == match.ItemPointer).ToList();
+                if (match.ItemPointer == IntPtr.Zero || liveMatches.Count != 1)
+                {
+                    error = "The matching furniture could not be uniquely verified in the current house. Nothing was changed.";
+                    return false;
+                }
 
                 var previousFlags = CapturePlacementFlags();
                 var restoreFlags = HasPlaceAnywhereFlags;
                 try
                 {
                     SetPlaceAnywhere(true);
-                    PlaceObject(structure, match.ItemPointer, item);
+                    PlaceObject(structure, match.ItemPointer, item, true);
                 }
                 finally
                 {
