@@ -195,7 +195,13 @@ namespace HousingPos
         // Compatibility entry point: individual Set resolves the matching live furniture object from the layout entry.
         public bool TrySetSelected(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
 
+        public bool TrySetLayoutItemWithDyePriority(HousingItem item, IList<HousingItem> layout, out string error)
+            => TrySetLayoutItem(item, layout, out error);
+
         public bool TrySetLayoutItem(HousingItem item, out string error)
+            => TrySetLayoutItem(item, null, out error);
+
+        private bool TrySetLayoutItem(HousingItem item, IList<HousingItem> layout, out string error)
         {
             error = null;
             if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
@@ -219,18 +225,25 @@ namespace HousingPos
                     return false;
                 }
 
-                // Dye is deliberately ignored: furniture matching is based on furniture
-                // identity and current in-house position only.
-                // Equally close candidates are ambiguous, so never guess which object to move.
-                var ordered = candidates
-                    .Select(x => new { Object = x, Distance = DistanceSquared(x, item) })
-                    .OrderBy(x => x.Distance)
-                    .ToList();
-                var match = ordered[0].Object;
-                if (ordered.Count > 1 && Math.Abs(ordered[1].Distance - ordered[0].Distance) <= 0.0001f)
+                PlacedObjectRef match;
+                if (layout != null)
                 {
-                    error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
-                    return false;
+                    if (!TryFindLayoutMatchWithDyePriority(item, layout, candidates, out match, out error))
+                        return false;
+                }
+                else
+                {
+                    // Preserve the existing Draw on Screen matching behavior.
+                    var ordered = candidates
+                        .Select(x => new { Object = x, Distance = DistanceSquared(x, item) })
+                        .OrderBy(x => x.Distance)
+                        .ToList();
+                    match = ordered[0].Object;
+                    if (ordered.Count > 1 && Math.Abs(ordered[1].Distance - ordered[0].Distance) <= 0.0001f)
+                    {
+                        error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
+                        return false;
+                    }
                 }
 
                 var liveMatches = GetObjects(manager).Where(x => x.ItemPointer == match.ItemPointer).ToList();
@@ -259,6 +272,75 @@ namespace HousingPos
                 HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native individual Set failed.");
                 return false;
             }
+        }
+
+        private bool TryFindLayoutMatchWithDyePriority(
+            HousingItem selected,
+            IList<HousingItem> layout,
+            List<PlacedObjectRef> candidates,
+            out PlacedObjectRef match,
+            out string error)
+        {
+            match = default;
+            error = null;
+
+            // Build a one-to-one assignment across all layout entries with this exact
+            // furniture identity. This prevents successive individual Set clicks from
+            // reusing the same physical object.
+            var pendingTargets = Flatten(layout)
+                .Where(x => x.FurnitureKey == selected.FurnitureKey)
+                .Distinct()
+                .ToList();
+            if (!pendingTargets.Any(x => ReferenceEquals(x, selected)))
+                pendingTargets.Add(selected);
+
+            var pendingObjects = candidates.ToList();
+
+            // First consume exact-dye pairs, choosing the closest current transforms.
+            // Only after all available exact-dye pairs are assigned do we fall back to
+            // any remaining object with the same furniture identity, regardless of dye.
+            foreach (var exactDyeOnly in new[] { true, false })
+            {
+                var pairs = pendingTargets
+                    .SelectMany(target => pendingObjects
+                        .Where(obj => !exactDyeOnly || obj.Stain == target.Stain)
+                        .Select(obj => new
+                        {
+                            Target = target,
+                            Object = obj,
+                            Distance = DistanceSquared(obj, target)
+                        }))
+                    .OrderBy(pair => pair.Distance)
+                    .ToList();
+
+                foreach (var pair in pairs)
+                {
+                    if (!pendingTargets.Any(x => ReferenceEquals(x, pair.Target)) ||
+                        !pendingObjects.Any(x => x.Pointer == pair.Object.Pointer))
+                        continue;
+
+                    if (ReferenceEquals(pair.Target, selected))
+                    {
+                        var equallyClose = pendingObjects.Count(obj =>
+                            (!exactDyeOnly || obj.Stain == selected.Stain) &&
+                            Math.Abs(DistanceSquared(obj, selected) - pair.Distance) <= 0.0001f);
+                        if (equallyClose > 1)
+                        {
+                            error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
+                            return false;
+                        }
+
+                        match = pair.Object;
+                        return true;
+                    }
+
+                    pendingTargets.RemoveAll(x => ReferenceEquals(x, pair.Target));
+                    pendingObjects.RemoveAll(x => x.Pointer == pair.Object.Pointer);
+                }
+            }
+
+            error = "Could not find an available matching furniture object for this layout entry.";
+            return false;
         }
 
         public bool TryUpdateLayoutItem(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
