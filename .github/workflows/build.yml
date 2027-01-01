@@ -29,6 +29,7 @@ jobs:
           $version = $project.Project.PropertyGroup.Version
           if (-not $version) { throw "Could not read project version from HousingPos.csproj." }
           "version=$version" >> $env:GITHUB_OUTPUT
+          $releaseVersion = $version -replace '\.0
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -84,8 +85,70 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.release_version) }}
           target_commitish: ${{ github.sha }}
-          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
+          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.release_version) }}
+          files: latest.zip
+          generate_release_notes: true
+, ''
+          "release_version=$releaseVersion" >> $env:GITHUB_OUTPUT
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+      - name: Download Dalamud development files
+        shell: pwsh
+        run: |
+          $dalamudDir = Join-Path $env:APPDATA "XIVLauncher\addon\Hooks\dev"
+          New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
+          Invoke-WebRequest -Uri "https://goatcorp.github.io/dalamud-distrib/latest.zip" -OutFile "dalamud.zip"
+          Expand-Archive -Path "dalamud.zip" -DestinationPath $dalamudDir -Force
+          Remove-Item "dalamud.zip"
+      - name: Restore and build
+        run: dotnet build HousingPos.sln --configuration Release
+      - name: Assemble plugin package
+        shell: pwsh
+        run: |
+          $package = "HousingPos/bin/Release/HousingPos/latest.zip"
+          if (-not (Test-Path $package)) { throw "DalamudPackager did not produce $package." }
+          Copy-Item $package "latest.zip" -Force
+          $check = Join-Path $env:TEMP "HousingPos-package-check"
+          Remove-Item $check -Recurse -Force -ErrorAction SilentlyContinue
+          Expand-Archive -Path "latest.zip" -DestinationPath $check -Force
+          $dll = Join-Path $check "HousingPos.dll"
+          $manifestPath = Join-Path $check "HousingPos.json"
+          $depsPath = Join-Path $check "HousingPos.deps.json"
+          if (-not (Test-Path $dll)) { throw "Package is missing HousingPos.dll." }
+          if (-not (Test-Path $manifestPath)) { throw "Package is missing HousingPos.json." }
+          if (-not (Test-Path $depsPath)) { throw "Package is missing HousingPos.deps.json." }
+          $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          [xml]$project = Get-Content "HousingPos/HousingPos.csproj"
+          $expectedVersion = $project.Project.PropertyGroup.Version
+          if (-not $expectedVersion) { throw "Could not read project version from HousingPos.csproj." }
+          if ($manifest.InternalName -ne "HousingPos") { throw "Unexpected InternalName: " + $manifest.InternalName }
+          if ($manifest.AssemblyVersion -ne $expectedVersion) { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion + "; expected " + $expectedVersion }
+          if ([int]$manifest.DalamudApiLevel -ne 15) { throw "Unexpected DalamudApiLevel: " + $manifest.DalamudApiLevel }
+          $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
+          if ($assembly.Name -ne "HousingPos") { throw "Unexpected DLL assembly name: " + $assembly.Name }
+          if ($assembly.Version.ToString() -ne $expectedVersion) { throw "DLL assembly version does not match the project version: " + $assembly.Version + "; expected " + $expectedVersion }
+          $deps = Get-Content $depsPath -Raw | ConvertFrom-Json
+          if ($deps.runtimeTarget.name -ne ".NETCoreApp,Version=v10.0") { throw "Unexpected runtime target: " + $deps.runtimeTarget.name }
+          Get-ChildItem $check -File | Select-Object Name, Length | Format-Table
+          Get-Item "latest.zip" | Format-List Name, Length
+          Write-Host "Package DLL identity, assembly version, runtime target, and manifest verified."
+      - name: Upload packaged plugin
+        uses: actions/upload-artifact@v4
+        with:
+          name: HousingPos-Renewed
+          path: latest.zip
+          if-no-files-found: error
+          retention-days: 7
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release]'))
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.release_version) }}
+          target_commitish: ${{ github.sha }}
+          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.release_version) }}
           files: latest.zip
           generate_release_notes: true
