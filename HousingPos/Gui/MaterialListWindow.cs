@@ -62,14 +62,17 @@ namespace HousingPos.Gui
 
                 var result = MaterialListService.Build(Config.MaterialListItems);
                 ImGui.Separator();
-                if (result.Entries.Count == 0)
+                ImGui.Text($"Items: {result.TotalItems}   Remaining: {result.RemainingItems}");
+
+                // Keep the window heading, actions, and counters fixed. Only the
+                // furniture rows belong to this scrollable region.
+                if (ImGui.BeginChild("##HousingPosPersistentMaterialsList", new Vector2(0, 0), false))
                 {
-                    ImGui.TextUnformatted("No saved furniture requirements. Use Refresh from current layout to create a list.");
-                }
-                else
-                {
-                    ImGui.Text($"Items: {result.TotalItems}   Remaining: {result.RemainingItems}");
-                    if (ImGui.BeginTable("##HousingPosPersistentMaterials", 5,
+                    if (result.Entries.Count == 0)
+                    {
+                        ImGui.TextUnformatted("No saved furniture requirements. Use Refresh from current layout to create a list.");
+                    }
+                    else if (ImGui.BeginTable("##HousingPosPersistentMaterials", 5,
                         ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
                     {
                         ImGui.TableSetupColumn("Item");
@@ -94,6 +97,7 @@ namespace HousingPos.Gui
                         ImGui.EndTable();
                     }
                 }
+                ImGui.EndChild();
 
                 if (!string.IsNullOrWhiteSpace(status))
                     ImGui.TextWrapped(status);
