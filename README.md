@@ -35,7 +35,7 @@ Cloud uploads are available again through a cloud server set up and maintained f
 
 ## Preview
 
-Preview lets you see a saved layout inside your own house in real time, directly in your game client. It does not make permanent changes to the actual house or show the preview to other players. Preview support depends on the current game version and the plugin's housing hook.
+Preview lets you see a saved layout inside your own house in real time, directly in your game client. It does not make permanent changes to the actual house or show the preview to other players.
 
 ## Compatibility
 
