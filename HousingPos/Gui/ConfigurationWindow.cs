@@ -189,14 +189,14 @@ namespace HousingPos.Gui
                 if (Config.ShowTooltips && ImGui.IsItemHovered())
                     ImGui.SetTooltip(_localizer.Localize("Undo the on-screen setting."));
                 ImGui.TextUnformatted(_localizer.Localize("Drawing Distance:"));
-                if (Config.ShowTooltips && ImGui.IsItemHovered())
-                    ImGui.SetTooltip("May reduce FPS");
                 ImGui.SetNextItemWidth(140f * ImGuiHelpers.GlobalScale);
                 if (ImGui.DragFloat("##DrawDistance", ref Config.DrawDistance, 0.1f, 0f, 52f))
                 {
                     Config.DrawDistance = Math.Max(0f, Math.Min(52f, Config.DrawDistance));
                     Config.Save();
                 }
+                if (Config.ShowTooltips && ImGui.IsItemHovered())
+                    ImGui.SetTooltip("May reduce FPS");
             }
             ImGui.Text("X:");
             ImGui.SameLine();
