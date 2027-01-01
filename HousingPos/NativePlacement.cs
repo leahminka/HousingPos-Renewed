@@ -394,7 +394,7 @@ namespace HousingPos
                 // into the game world. The object and its native item transform are
                 // both updated so the visible furniture follows the controls in real time.
                 var liveObject = (HousingGameObject*)liveMatches[0].Pointer;
-                var liveItem = liveObject == null ? null : liveObject->Item;
+                HousingItemStruct* liveItem = liveObject == null ? null : liveObject->Item;
                 if (liveObject == null || liveItem == null ||
                     (IntPtr)liveItem != selectedTransformItemPointer)
                 {
