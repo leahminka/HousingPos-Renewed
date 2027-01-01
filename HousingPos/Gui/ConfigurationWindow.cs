@@ -580,6 +580,156 @@ namespace HousingPos.Gui
             Plugin.Log($"Exported {furniture.Count} furniture items to MakePlace file: {filePath}");
         }
 
+        private static JToken GetRequiredToken(JToken source, string propertyName)
+        {
+            var value = source?[propertyName];
+            if (value == null || value.Type == JTokenType.Null)
+                throw new JsonSerializationException($"The layout is missing required data: {propertyName}.");
+            return value;
+        }
+
+        private static float ReadMakePlaceScale(JToken layout, string propertyName)
+        {
+            var token = layout[propertyName];
+            if (token == null || token.Type == JTokenType.Null)
+                return 1f;
+
+            float value = token.Value<float>();
+            if (!float.IsFinite(value) || value <= 0)
+                throw new JsonSerializationException($"The MakePlace {propertyName} value is invalid.");
+            return value;
+        }
+
+        private static float ReadTransformComponent(JArray values, int index, string fieldName)
+        {
+            if (values == null || values.Count <= index || values[index].Type == JTokenType.Null)
+                throw new JsonSerializationException($"A MakePlace furniture transform is missing {fieldName}.");
+            float value = values[index].Value<float>();
+            if (!float.IsFinite(value))
+                throw new JsonSerializationException($"A MakePlace furniture transform contains an invalid {fieldName} value.");
+            return value;
+        }
+
+        private static byte FindClosestHousingStain(JToken properties)
+        {
+            // Older MakePlace saves use an empty properties array; newer saves use an object.
+            if (properties is not JObject propertyObject)
+                return 0;
+
+            var colorToken = propertyObject["color"];
+            if (colorToken == null || colorToken.Type != JTokenType.String)
+                return 0;
+
+            string colorText = colorToken.Value<string>()?.Trim().TrimStart('#');
+            if (string.IsNullOrEmpty(colorText) || colorText.Length < 6 ||
+                !uint.TryParse(colorText.Substring(0, 6), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
+                throw new JsonSerializationException("A MakePlace furniture dye contains an invalid color value.");
+
+            int red = (int)((rgb >> 16) & 0xFF);
+            int green = (int)((rgb >> 8) & 0xFF);
+            int blue = (int)(rgb & 0xFF);
+            int bestDistance = int.MaxValue;
+            byte bestStain = 0;
+
+            foreach (var stain in HousingPos.Data.GetExcelSheet<Stain>())
+            {
+                if (stain.RowId == 0 || stain.RowId > byte.MaxValue)
+                    continue;
+
+                uint stainColor = stain.Color;
+                int dr = red - (int)((stainColor >> 16) & 0xFF);
+                int dg = green - (int)((stainColor >> 8) & 0xFF);
+                int db = blue - (int)(stainColor & 0xFF);
+                int distance = dr * dr + dg * dg + db * db;
+                if (distance < bestDistance)
+                {
+                    bestDistance = distance;
+                    bestStain = (byte)stain.RowId;
+                }
+            }
+
+            return bestStain;
+        }
+
+        private static HousingItem ConvertMakePlaceFurniture(JToken furniture, float layoutScale)
+        {
+            if (furniture is not JObject)
+                throw new JsonSerializationException("The MakePlace layout contains a furniture entry that is not an object.");
+
+            uint itemId = GetRequiredToken(furniture, "itemId").Value<uint>();
+            string name = furniture["name"]?.Value<string>() ?? string.Empty;
+            var transform = GetRequiredToken(furniture, "transform");
+            var location = GetRequiredToken(transform, "location") as JArray;
+            var rotation = GetRequiredToken(transform, "rotation") as JArray;
+            if (location == null || rotation == null || rotation.Count < 4)
+                throw new JsonSerializationException($"The MakePlace transform for '{name}' is incomplete.");
+
+            float x = ReadTransformComponent(location, 0, "X") / layoutScale;
+            float z = ReadTransformComponent(location, 1, "Z") / layoutScale;
+            float y = ReadTransformComponent(location, 2, "Y") / layoutScale;
+
+            float qx = ReadTransformComponent(rotation, 0, "rotation X");
+            float qy = ReadTransformComponent(rotation, 1, "rotation Y");
+            float qz = ReadTransformComponent(rotation, 2, "rotation Z");
+            float qw = ReadTransformComponent(rotation, 3, "rotation W");
+            var quaternion = new Quaternion(qx, qy, qz, qw);
+            if (quaternion.LengthSquared() < 0.000001f)
+                throw new JsonSerializationException($"The MakePlace rotation for '{name}' is invalid.");
+
+            float rotate = -2f * (float)Math.Atan2(qz, qw);
+            while (rotate > Math.PI) rotate -= (float)(Math.PI * 2);
+            while (rotate < -Math.PI) rotate += (float)(Math.PI * 2);
+
+            var furnitureSheet = HousingPos.Data.GetExcelSheet<HousingFurniture>();
+            var housingFurniture = furnitureSheet.FirstOrDefault(row =>
+                row.Item.RowId == itemId ||
+                (!string.IsNullOrWhiteSpace(name) &&
+                 string.Equals(row.Item.Value.Name.ToString(), name, StringComparison.OrdinalIgnoreCase)));
+
+            if (housingFurniture.RowId == 0 || housingFurniture.Item.RowId == 0)
+                throw new JsonSerializationException($"Could not match MakePlace furniture '{name}' (item ID {itemId}) to an FFXIV housing item.");
+
+            var item = new HousingItem(
+                housingFurniture.RowId,
+                housingFurniture.ModelKey,
+                housingFurniture.Item.RowId,
+                FindClosestHousingStain(furniture["properties"]),
+                x, y, z, rotate,
+                housingFurniture.Item.Value.Name.ToString());
+
+            if (furniture["attachments"] is JArray attachments)
+            {
+                foreach (var attachment in attachments)
+                {
+                    var child = ConvertMakePlaceFurniture(attachment, layoutScale);
+                    child.CalcRelativeTo(item);
+                    item.children.Add(child);
+                }
+            }
+
+            return item;
+        }
+
+        private static List<HousingItem> ConvertMakePlaceLayout(JObject layout)
+        {
+            var importedItems = new List<HousingItem>();
+            float interiorScale = ReadMakePlaceScale(layout, "interiorScale");
+            float exteriorScale = ReadMakePlaceScale(layout, "exteriorScale");
+
+            if (layout["interiorFurniture"] is JArray interiorFurniture)
+                foreach (var furniture in interiorFurniture)
+                    importedItems.Add(ConvertMakePlaceFurniture(furniture, interiorScale));
+
+            if (layout["exteriorFurniture"] is JArray exteriorFurniture)
+                foreach (var furniture in exteriorFurniture)
+                    importedItems.Add(ConvertMakePlaceFurniture(furniture, exteriorScale));
+
+            if (importedItems.Count == 0)
+                throw new JsonSerializationException("The MakePlace JSON contains no interior or exterior furniture.");
+
+            return importedItems;
+        }
+
         private static bool IsValidImportedHousingItem(HousingItem item)
         {
             if (item == null || item.FurnitureKey == 0 || item.ItemKey == 0)
@@ -596,27 +746,42 @@ namespace HousingPos.Gui
         {
             try
             {
+                // The selected filename is deliberately irrelevant. Detect the format
+                // from the JSON contents so any appropriately structured .json file works.
                 string json = File.ReadAllText(filePath);
                 var payload = JToken.Parse(json);
-                if (payload is not JArray)
-                    throw new JsonSerializationException("The selected file is not a HousingPos furniture-list JSON array.");
+                List<HousingItem> importedItems;
 
-                var importedItems = payload.ToObject<List<HousingItem>>();
-                if (importedItems == null || importedItems.Count == 0 ||
-                    importedItems.Any(item => !IsValidImportedHousingItem(item)))
-                    throw new JsonSerializationException("The file contains an empty layout or invalid furniture data.");
+                if (payload is JArray housingPosArray)
+                {
+                    importedItems = housingPosArray.ToObject<List<HousingItem>>();
+                    if (importedItems == null || importedItems.Count == 0 ||
+                        importedItems.Any(item => !IsValidImportedHousingItem(item)))
+                        throw new JsonSerializationException("The HousingPos JSON contains an empty layout or invalid furniture data.");
+                }
+                else if (payload is JObject makePlaceLayout &&
+                         (makePlaceLayout["interiorFurniture"] is JArray ||
+                          makePlaceLayout["exteriorFurniture"] is JArray))
+                {
+                    importedItems = ConvertMakePlaceLayout(makePlaceLayout);
+                    if (importedItems.Any(item => !IsValidImportedHousingItem(item)))
+                        throw new JsonSerializationException("The MakePlace JSON contains invalid furniture data.");
+                }
+                else
+                {
+                    throw new JsonSerializationException("The selected JSON does not contain a supported HousingPos furniture list or MakePlace layout.");
+                }
 
-                // This is HousingPos's own export format: its furniture identifiers,
-                // names, grouping, and relative transforms are already serialized. Do not
-                // run the legacy name translator here because it can filter valid entries.
+                // Do not replace the active layout until the complete file has parsed,
+                // every furniture entry has been resolved, and all transforms validated.
                 Config.HousingItemList = importedItems;
                 Config.ResetRecord();
                 Config.Save();
-                Plugin.Log($"Imported complete HousingPos layout with {importedItems.Count} top-level furniture items from: {filePath}");
+                Plugin.Log($"Imported complete layout with {importedItems.Count} top-level furniture items from: {filePath}");
             }
             catch (Exception e)
             {
-                Plugin.LogError($"Could not import HousingPos JSON: {e.Message}. Your current layout was left unchanged.", e.ToString());
+                Plugin.LogError($"Could not import layout JSON: {e.Message}. Your current layout was left unchanged.", e.ToString());
             }
         }
 
