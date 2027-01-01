@@ -121,8 +121,7 @@ namespace HousingPos
 
             try
             {
-                if (Config != null)
-                    if (ClientState != null)
+                if (ClientState != null)
                     ClientState.TerritoryChanged -= TerritoryChanged;
                 if (CommandManager != null)
                     CommandManager.RemoveHandler("/hous");
