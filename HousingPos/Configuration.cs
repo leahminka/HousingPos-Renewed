@@ -21,7 +21,6 @@ namespace HousingPos
         public float DrawDistance = 0;
         public List<int> HiddenScreenItemHistory = new List<int>();
         public List<int> GroupingList = new List<int>();
-        public bool PlaceAnywhere = false;
         public bool Grouping = false;
         public bool UseFloatingWindow;
         public string UILanguage = "en";
