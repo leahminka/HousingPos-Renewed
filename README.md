@@ -10,7 +10,7 @@ A re-imagining of [Bluefissure's HousingPos](https://github.com/Bluefissure/Hous
 - Browse and download shared layouts, with search, category and size filters, and sorting.
 - Save, import, and export complete furniture layouts.
 - Export layouts as MakePlace-compatible JSON files.
-- Preview layouts locally before making changes to your actual house.
+- Preview layouts inside your own house in real time before making permanent changes.
 - Place individual furniture pieces or use **Set All** to apply a saved layout.
 - Group furniture and keep child-item positions relative to the group.
 - Search furniture, adjust positions and rotation, and draw furniture markers on screen.
@@ -35,7 +35,7 @@ Cloud uploads are available again through a cloud server set up and maintained f
 
 ## Preview
 
-Preview displays a saved layout locally in your game client. It does not change the actual house or show the preview to other players. Preview support depends on the current game version and the plugin's housing hook.
+Preview lets you see a saved layout inside your own house in real time, directly in your game client. It does not make permanent changes to the actual house or show the preview to other players. Preview support depends on the current game version and the plugin's housing hook.
 
 ## Compatibility
 
