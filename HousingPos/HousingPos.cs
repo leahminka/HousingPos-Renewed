@@ -160,6 +160,19 @@ namespace HousingPos
                 Config.TagsSelectList ??= new List<bool>();
                 Config.UploadItems ??= new List<HousingItem>();
                 Config.CloudMap ??= new List<CloudMap>();
+
+                // Migrate users from the retired default cloud endpoint while preserving
+                // any intentionally configured custom endpoint. Keep the existing MD5
+                // salt stable so existing uploader hashes remain compatible.
+                if (Config.Version < 1)
+                {
+                    if (string.IsNullOrWhiteSpace(Config.DefaultCloudUri) ||
+                        string.Equals(Config.DefaultCloudUri.TrimEnd('/'), "https://api.4c43.work/ffxiv", StringComparison.OrdinalIgnoreCase))
+                        Config.DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
+                    if (string.IsNullOrWhiteSpace(Config.Md5Salt))
+                        Config.Md5Salt = "CSKM153q";
+                    Config.Version = 1;
+                }
                 Config.UILanguage = "en";
 
                 // Furniture-key migration is helpful but must not prevent the plugin
@@ -340,8 +353,7 @@ namespace HousingPos
 
             if (Config.Previewing)  // disable decorate UI
             {
-                LogError(_localizer.Localize("Decorate in preview mode is dangerous!"));
-                LogError(_localizer.Localize("Please exit the house and disable preview!"));
+                LogError("Decorating in preview mode can be dangerous! Moving items may affect your own house layout. Please proceed with caution.");
                 return;
             }
 
@@ -369,8 +381,7 @@ namespace HousingPos
             {
                 if (Config.Previewing)  // disable decorate UI
                 {
-                    LogError(_localizer.Localize("Decorate in preview mode is dangerous!"));
-                    LogError(_localizer.Localize("Please exit the house and disable preview!"));
+                    LogError("Decorating in preview mode can be dangerous! Moving items may affect your own house layout. Please proceed with caution.");
                     this.UIFuncHook.Original(a1, a2, (char)0);
                     return;
                 }
