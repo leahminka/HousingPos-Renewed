@@ -21,6 +21,9 @@ namespace HousingPos
         private Hook<PlaceItemDelegate> placeHook;
         private readonly Queue<(HousingItem Item, IntPtr Pointer)> queue = new();
         private CancellationTokenSource cancellation;
+        private IntPtr placeAnywhereAddress, wallAnywhereAddress, wallmountAnywhereAddress;
+        private bool restorePlaceAnywhere;
+        private bool placeAnywhereWasChanged;
         private int total, completed, placed, unmatched, failed;
         private bool disposed;
 
@@ -75,6 +78,12 @@ namespace HousingPos
                     throw new InvalidOperationException("One or more native housing signatures could not be resolved.");
                 moduleAddress = module;
                 worldAddress = world;
+                var placeAnywhere = HousingPos.Scanner.ScanText("C6 83 ?? ?? ?? ?? ?? 0F 29 44 24");
+                var wallAnywhere = HousingPos.Scanner.ScanText("48 85 C0 74 ?? C6 87 ?? ?? 00 00 00");
+                var wallmountAnywhere = HousingPos.Scanner.ScanText("C6 87 83 01 00 00 00 48 83 C4 ??");
+                placeAnywhereAddress = placeAnywhere == IntPtr.Zero ? IntPtr.Zero : placeAnywhere + 6;
+                wallAnywhereAddress = wallAnywhere == IntPtr.Zero ? IntPtr.Zero : wallAnywhere + 11;
+                wallmountAnywhereAddress = wallmountAnywhere == IntPtr.Zero ? IntPtr.Zero : wallmountAnywhere + 6;
                 selectHook = HousingPos.Hook.HookFromAddress<SelectItemDelegate>(select, SelectDetour);
                 placeHook = HousingPos.Hook.HookFromAddress<PlaceItemDelegate>(place, PlaceDetour);
                 selectHook.Enable();
@@ -166,7 +175,10 @@ namespace HousingPos
                     error = "The selected in-game furniture does not match this layout entry.";
                     return false;
                 }
-                PlaceObject(structure, (IntPtr)selected->Item, item);
+                var previousFlag = GetPlaceAnywhere();
+                SetPlaceAnywhere(true);
+                try { PlaceObject(structure, (IntPtr)selected->Item, item); }
+                finally { SetPlaceAnywhere(previousFlag); }
                 return true;
             }
             catch (Exception ex)
@@ -212,6 +224,9 @@ namespace HousingPos
                 total = targets.Count; completed = placed = failed = 0;
                 cancellation?.Cancel(); cancellation?.Dispose();
                 cancellation = new CancellationTokenSource();
+                restorePlaceAnywhere = GetPlaceAnywhere();
+                SetPlaceAnywhere(true);
+                placeAnywhereWasChanged = HasPlaceAnywhereFlags;
                 if (queue.Count == 0)
                 {
                     ProgressText = $"Nothing matched; {unmatched} layout entries were unmatched.";
@@ -266,6 +281,35 @@ namespace HousingPos
             }, TaskScheduler.Default);
         }
 
+        private bool HasPlaceAnywhereFlags =>
+            placeAnywhereAddress != IntPtr.Zero && wallAnywhereAddress != IntPtr.Zero && wallmountAnywhereAddress != IntPtr.Zero;
+
+        private bool GetPlaceAnywhere()
+        {
+            return placeAnywhereAddress != IntPtr.Zero && Marshal.ReadByte(placeAnywhereAddress) != 0;
+        }
+
+        private static void WriteProtectedByte(IntPtr address, byte value)
+        {
+            if (address == IntPtr.Zero) return;
+            if (!VirtualProtect(address, new UIntPtr(1), 0x40, out var oldProtection))
+                throw new InvalidOperationException("Could not change protection for a housing placement flag.");
+            try { Marshal.WriteByte(address, value); }
+            finally { VirtualProtect(address, new UIntPtr(1), oldProtection, out _); }
+        }
+
+        private void SetPlaceAnywhere(bool enabled)
+        {
+            if (!HasPlaceAnywhereFlags) return;
+            var value = (byte)(enabled ? 1 : 0);
+            WriteProtectedByte(placeAnywhereAddress, value);
+            WriteProtectedByte(wallAnywhereAddress, value);
+            WriteProtectedByte(wallmountAnywhereAddress, value);
+        }
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool VirtualProtect(IntPtr address, UIntPtr size, uint newProtection, out uint oldProtection);
+
         private void PlaceObject(HousingStructure* structure, IntPtr pointer, HousingItem item)
         {
             if (structure == null || pointer == IntPtr.Zero || selectHook == null || placeHook == null)
@@ -288,6 +332,12 @@ namespace HousingPos
         private void Finish(bool cancelled)
         {
             IsRunning = false; queue.Clear();
+            if (placeAnywhereWasChanged)
+            {
+                try { SetPlaceAnywhere(restorePlaceAnywhere); }
+                catch (Exception ex) { HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to restore housing placement flags."); }
+                placeAnywhereWasChanged = false;
+            }
             cancellation?.Dispose(); cancellation = null;
             ProgressText = cancelled
                 ? $"Set All cancelled: {placed} placed; {unmatched} unmatched; {failed} failed."

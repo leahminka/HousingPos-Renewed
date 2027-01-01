@@ -660,10 +660,7 @@ namespace HousingPos.Gui
             else
             {
                 if (ImGui.Button("Set All"))
-                {
-                    if (!Plugin.NativePlacement.StartSetAll(Config.HousingItemList, out var placementError))
-                        Plugin.LogError(placementError);
-                }
+                    ImGui.OpenPopup("Confirm Set All");
                 ImGui.SameLine();
                 ImGui.SetNextItemWidth(110 * ImGuiHelpers.GlobalScale);
                 int interval = Math.Max(100, Config.NativePlacementIntervalMs);
@@ -671,6 +668,26 @@ namespace HousingPos.Gui
                 {
                     Config.NativePlacementIntervalMs = Math.Max(100, Math.Min(3000, interval));
                     Config.Save();
+                }
+                if (!string.IsNullOrEmpty(Plugin.NativePlacement.ProgressText))
+                {
+                    ImGui.SameLine();
+                    ImGui.TextUnformatted(Plugin.NativePlacement.ProgressText);
+                }
+                if (ImGui.BeginPopupModal("Confirm Set All", ImGuiWindowFlags.AlwaysAutoResize))
+                {
+                    ImGui.TextUnformatted("This will reposition the matching furniture in your current house.");
+                    ImGui.TextUnformatted("Make sure the correct layout is loaded and you are in Rotate Furniture mode.");
+                    if (ImGui.Button("Start Set All"))
+                    {
+                        if (!Plugin.NativePlacement.StartSetAll(Config.HousingItemList, out var placementError))
+                            Plugin.LogError(placementError);
+                        ImGui.CloseCurrentPopup();
+                    }
+                    ImGui.SameLine();
+                    if (ImGui.Button("Cancel##ConfirmSetAll"))
+                        ImGui.CloseCurrentPopup();
+                    ImGui.EndPopup();
                 }
             }
 
