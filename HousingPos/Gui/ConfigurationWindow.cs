@@ -260,7 +260,7 @@ namespace HousingPos.Gui
                 else Config.Save();
             }
 
-            if (ImGui.Button(_localizer.Localize("Cloud Upload")));
+            if (ImGui.Button(_localizer.Localize("Cloud Upload")))
             {
                 Config.UploadItems = Config.HousingItemList;
                 PrepareUpload();
