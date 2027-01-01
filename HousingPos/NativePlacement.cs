@@ -190,10 +190,10 @@ namespace HousingPos
             }
         }
 
-        // Global UI Set intentionally targets the furniture currently selected through
-        // the game's native interface. The selected object is the user's explicit target;
-        // do not reject it because its runtime FurnitureKey differs from the saved layout
-        // entry's key (keys can differ across imported/rebuilt layouts).
+        // Global UI Set must use the exact native item currently selected by the game.
+        // HousingStructure.ActiveItem is the authoritative selection; the manager's
+        // IndoorActive/OutdoorActive slots can retain stale pointers and must not be used
+        // as a fallback because that can move a different piece of furniture.
         public bool TrySetSelected(HousingItem item, out string error)
         {
             error = null;
@@ -203,42 +203,31 @@ namespace HousingPos
             try
             {
                 var structure = GetStructure();
-                var module = GetModule();
-                var manager = GetManager(module);
+                var manager = GetManager(GetModule());
                 if (!CanPlace(structure) || manager == null)
                 {
                     error = "Enter Rotate Furniture mode and select the furniture you want to move.";
                     return false;
                 }
 
-                // Determine the active selection from the manager that is actually
-                // current. Checking whether module->Outdoor merely exists is incorrect:
-                // the outdoor manager can remain allocated while the player is indoors.
-                // In that case the old test always read OutdoorActive and missed a valid
-                // IndoorActive selection (and vice versa).
-                HousingGameObject* selected = null;
-                if (module->Current == module->Outdoor)
-                    selected = manager->OutdoorActive;
-                else if (module->Current == module->Indoor)
-                    selected = manager->IndoorActive;
-
-                // Fall back to the other active slot if the current-manager mapping is
-                // unavailable or stale, but only accept a slot with a valid native item.
-                if (selected == null || selected->Item == null)
-                {
-                    var outdoorSelected = manager->OutdoorActive;
-                    var indoorSelected = manager->IndoorActive;
-                    if (outdoorSelected != null && outdoorSelected->Item != null)
-                        selected = outdoorSelected;
-                    else if (indoorSelected != null && indoorSelected->Item != null)
-                        selected = indoorSelected;
-                    else
-                        selected = null;
-                }
-
-                if (selected == null || selected->Item == null)
+                // Do not infer the selection from IndoorActive/OutdoorActive. Those
+                // manager slots may contain stale selections from a previous target.
+                var activeItem = structure->ActiveItem;
+                if (activeItem == null)
                 {
                     error = "No furniture is selected. Select the target furniture in-game first.";
+                    return false;
+                }
+
+                // Confirm the active native item belongs to exactly one live furniture
+                // object in the current housing manager before changing its transform.
+                var activePointer = (IntPtr)activeItem;
+                var matches = GetObjects(manager).Where(x => x.ItemPointer == activePointer).ToList();
+                if (matches.Count != 1)
+                {
+                    error = matches.Count == 0
+                        ? "The selected furniture could not be verified in the current house. Nothing was changed."
+                        : "The selected furniture matches multiple house objects. Nothing was changed.";
                     return false;
                 }
 
@@ -247,7 +236,7 @@ namespace HousingPos
                 try
                 {
                     SetPlaceAnywhere(true);
-                    PlaceObject(structure, (IntPtr)selected->Item, item);
+                    PlaceObject(structure, activePointer, item, true);
                 }
                 finally
                 {
@@ -460,13 +449,15 @@ namespace HousingPos
         [DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool VirtualProtect(IntPtr address, UIntPtr size, uint newProtection, out uint oldProtection);
 
-        private void PlaceObject(HousingStructure* structure, IntPtr pointer, HousingItem item)
+        private void PlaceObject(HousingStructure* structure, IntPtr pointer, HousingItem item, bool requireExactSelection = false)
         {
             if (structure == null || pointer == IntPtr.Zero || selectHook == null || placeHook == null)
                 throw new InvalidOperationException("Furniture selection or placement hook is unavailable.");
             selectHook.Original((IntPtr)structure, pointer);
             var active = structure->ActiveItem;
             if (active == null) throw new InvalidOperationException("The game did not activate the selected furniture.");
+            if (requireExactSelection && (IntPtr)active != pointer)
+                throw new InvalidOperationException("The game activated a different furniture item. Nothing was changed.");
             active->Position = new Vector3(item.X, item.Y, item.Z);
             active->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, item.Rotate);
             placeHook.Original((IntPtr)structure, pointer);
