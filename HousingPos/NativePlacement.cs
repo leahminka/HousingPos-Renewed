@@ -119,7 +119,11 @@ namespace HousingPos
         }
         private HousingObjectManager* GetManager(HousingModule* module) =>
             module == null ? null : module->Current;
-        private bool CanPlace(HousingStructure* structure) => structure != null && structure->Mode == 2 && structure->ActiveItem != null;
+        // Mode 2 is Rotate Furniture mode. ActiveItem is only populated while an
+        // individual object is selected; it is not part of the mode state. Requiring it
+        // here incorrectly rejects Set All immediately after entering the mode and also
+        // rejects later Set All iterations when the game clears the active selection.
+        private bool CanPlace(HousingStructure* structure) => structure != null && structure->Mode == 2;
 
         private struct PlacedObjectRef
         {
