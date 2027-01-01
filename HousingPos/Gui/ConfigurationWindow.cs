@@ -580,11 +580,12 @@ namespace HousingPos.Gui
             Config.PlaceY = housingItem.Y;
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
-            string bdthCommand = "/bdth";
-            bdthCommand += $" {housingItem.X.ToString(CultureInfo.InvariantCulture)}";
-            bdthCommand += $" {housingItem.Y.ToString(CultureInfo.InvariantCulture)}";
-            bdthCommand += $" {housingItem.Z.ToString(CultureInfo.InvariantCulture)}";
-            bdthCommand += $" {housingItem.Rotate.ToString(CultureInfo.InvariantCulture)}";
+            // BDTH accepts "/bdth X Y Z rotation" in invariant-culture numbers.
+            // Its command handler interprets rotation as radians and converts it to
+            // degrees internally, so pass the stored radians without conversion here.
+            string bdthCommand = string.Format(CultureInfo.InvariantCulture,
+                "/bdth {0:R} {1:R} {2:R} {3:R}",
+                housingItem.X, housingItem.Y, housingItem.Z, housingItem.Rotate);
             HousingPos.CommandManager.ProcessCommand(bdthCommand);
             if (housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
@@ -672,7 +673,10 @@ namespace HousingPos.Gui
             ImGui.Text(_localizer.Localize("Color")); ImGui.NextColumn();
             if (Config.BDTH)
             {
-                ImGui.Text(_localizer.Localize("BDTH Set")); ImGui.NextColumn();
+                ImGui.Text(_localizer.Localize("BDTH Set"));
+                if (Config.ShowTooltips && ImGui.IsItemHovered())
+                    ImGui.SetTooltip("Set applies this row's coordinates to the furniture currently selected in BDTH. Select the target item and switch BDTH to Rotate mode first.");
+                ImGui.NextColumn();
             }
             if (Config.Grouping)
             {
