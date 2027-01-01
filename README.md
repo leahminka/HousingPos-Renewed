@@ -1,6 +1,6 @@
 # HousingPos Renewed
 
-A cloud-based housing layout tool for Final Fantasy XIV. Upload layouts, browse and download shared designs, then save, import, export, preview, or place furniture in-game.
+A cloud-based housing layout tool for Final Fantasy XIV. Upload layouts, browse and download shared designs, then save, import, export, preview layouts inside your own house in real time, or place furniture in-game.
 
 A re-imagining of [Bluefissure's HousingPos](https://github.com/Bluefissure/HousingPos), maintained by leahminka.
 
