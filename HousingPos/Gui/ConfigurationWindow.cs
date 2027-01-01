@@ -1091,17 +1091,20 @@ namespace HousingPos.Gui
 
             ImGui.Text($"Showing {filtered.Count} of {maps.Count} layouts");
 
-            // Keep the search/filter/sort controls and result count above the
-            // independently scrolling results region.
-            if (ImGui.BeginChild("##CloudImportResults", new Vector2(0, 0), false))
+            // Keep the column labels fixed with the filters and result count.
+            ImGui.Columns(4, "CloudItemsHeader", false);
+            ImGui.Separator();
+            ImGui.Text(_localizer.Localize("Name")); ImGui.NextColumn();
+            ImGui.Text(_localizer.Localize("Location")); ImGui.NextColumn();
+            ImGui.Text(_localizer.Localize("Tags")); ImGui.NextColumn();
+            ImGui.Text(_localizer.Localize("Import")); ImGui.NextColumn();
+            ImGui.Separator();
+            ImGui.Columns(1);
+
+            // Only the layout rows scroll; reserve space for the fixed footer buttons.
+            if (ImGui.BeginChild("##CloudImportResults", new Vector2(0, -ImGui.GetFrameHeightWithSpacing()), false))
             {
                 ImGui.Columns(4, "CloudItemsList", true);
-                ImGui.Separator();
-                ImGui.Text(_localizer.Localize("Name")); ImGui.NextColumn();
-                ImGui.Text(_localizer.Localize("Location")); ImGui.NextColumn();
-                ImGui.Text(_localizer.Localize("Tags")); ImGui.NextColumn();
-                ImGui.Text(_localizer.Localize("Import")); ImGui.NextColumn();
-                ImGui.Separator();
                 foreach (var entry in filtered)
                 {
                     DrawImportRow(entry.Index, entry.Map);
