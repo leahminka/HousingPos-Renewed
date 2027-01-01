@@ -52,7 +52,7 @@ jobs:
           if (-not (Test-Path $depsPath)) { throw "Package is missing HousingPos.deps.json." }
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
           if ($manifest.InternalName -ne "HousingPos") { throw "Unexpected InternalName: " + $manifest.InternalName }
-          if ($manifest.AssemblyVersion -ne "1.5.27.0") { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion }
+          if ($manifest.AssemblyVersion -ne "1.5.28.0") { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion }
           if ([int]$manifest.DalamudApiLevel -ne 15) { throw "Unexpected DalamudApiLevel: " + $manifest.DalamudApiLevel }
           $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
           if ($assembly.Name -ne "HousingPos") { throw "Unexpected DLL assembly name: " + $assembly.Name }
