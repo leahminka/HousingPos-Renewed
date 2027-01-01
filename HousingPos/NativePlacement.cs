@@ -352,6 +352,9 @@ namespace HousingPos
         }
 
         public bool TryUpdateLayoutItem(HousingItem item, out string error)
+            => TryUpdateLayoutItem(item, null, out error);
+
+        public bool TryUpdateLayoutItem(HousingItem item, IList<HousingItem> layout, out string error)
         {
             error = null;
             if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
@@ -368,13 +371,15 @@ namespace HousingPos
                     return false;
                 }
 
-                // Keep the physical object selected by the last successful individual Set.
-                // Re-matching after every value change can select a different identical item
-                // as its target position moves, and repeated selection/placement causes stutter.
+                // The selected layout entry can outlive this native pointer (for example,
+                // after a plugin reload). Resolve its matching physical furniture object on
+                // the first transform edit instead of requiring the user to press Set.
+                // Once resolved, keep that exact pointer for the rest of the drag so moving
+                // coordinates never cause a duplicate item to be selected mid-edit.
                 if (selectedTransformItemPointer == IntPtr.Zero || selectedTransformFurnitureKey != item.FurnitureKey)
                 {
-                    error = "Select the furniture with Set before adjusting its transform.";
-                    return false;
+                    if (!TryResolveTransformTarget(item, layout, manager, out error))
+                        return false;
                 }
 
                 var liveMatches = GetObjects(manager)
@@ -384,8 +389,18 @@ namespace HousingPos
                 {
                     selectedTransformItemPointer = IntPtr.Zero;
                     selectedTransformFurnitureKey = 0;
-                    error = "The selected furniture is no longer available. Use Set to select it again.";
-                    return false;
+                    if (!TryResolveTransformTarget(item, layout, manager, out error))
+                        return false;
+                    liveMatches = GetObjects(manager)
+                        .Where(x => x.ItemPointer == selectedTransformItemPointer && x.FurnitureKey == item.FurnitureKey)
+                        .ToList();
+                    if (liveMatches.Count != 1)
+                    {
+                        selectedTransformItemPointer = IntPtr.Zero;
+                        selectedTransformFurnitureKey = 0;
+                        error = "The matching furniture is no longer available in the current house.";
+                        return false;
+                    }
                 }
 
                 // Update the already-resolved physical object directly. Calling the
@@ -418,6 +433,56 @@ namespace HousingPos
                 HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native transform update failed.");
                 return false;
             }
+        }
+
+        private bool TryResolveTransformTarget(
+            HousingItem item,
+            IList<HousingItem> layout,
+            HousingObjectManager* manager,
+            out string error)
+        {
+            error = null;
+            var candidates = GetObjects(manager)
+                .Where(x => x.FurnitureKey == item.FurnitureKey)
+                .ToList();
+            if (candidates.Count == 0)
+            {
+                error = "Could not find this furniture object in the current house.";
+                return false;
+            }
+
+            PlacedObjectRef match;
+            if (layout != null)
+            {
+                if (!TryFindLayoutMatchWithDyePriority(item, layout, candidates, out match, out error))
+                    return false;
+            }
+            else
+            {
+                var ordered = candidates
+                    .Select(x => new { Object = x, Distance = DistanceSquared(x, item) })
+                    .OrderBy(x => x.Distance)
+                    .ToList();
+                if (ordered.Count > 1 && Math.Abs(ordered[1].Distance - ordered[0].Distance) <= 0.0001f)
+                {
+                    error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
+                    return false;
+                }
+                match = ordered[0].Object;
+            }
+
+            var verified = GetObjects(manager)
+                .Where(x => x.ItemPointer == match.ItemPointer && x.FurnitureKey == item.FurnitureKey)
+                .ToList();
+            if (match.ItemPointer == IntPtr.Zero || verified.Count != 1)
+            {
+                error = "The matching furniture could not be uniquely verified in the current house. Nothing was changed.";
+                return false;
+            }
+
+            selectedTransformItemPointer = match.ItemPointer;
+            selectedTransformFurnitureKey = item.FurnitureKey;
+            return true;
         }
 
         public bool StartSetAll(IList<HousingItem> layout, out string error)
