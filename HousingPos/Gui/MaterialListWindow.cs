@@ -73,7 +73,7 @@ namespace HousingPos.Gui
                         ImGui.TextUnformatted("No saved furniture requirements. Use Refresh from current layout to create a list.");
                     }
                     else if (ImGui.BeginTable("##HousingPosPersistentMaterials", 5,
-                        ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp))
+                        ImGuiTableFlags.Borders | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingStretchProp | ImGuiTableFlags.ScrollY, new Vector2(0, 0)))
                     {
                         ImGui.TableSetupColumn("Item");
                         ImGui.TableSetupColumn("Required");
