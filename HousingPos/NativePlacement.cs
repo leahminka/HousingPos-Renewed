@@ -190,36 +190,34 @@ namespace HousingPos
             }
         }
 
+        // Global UI Set intentionally targets the furniture currently selected through
+        // the game's native interface. The selected object is the user's explicit target;
+        // do not reject it because its runtime FurnitureKey differs from the saved layout
+        // entry's key (keys can differ across imported/rebuilt layouts).
         public bool TrySetSelected(HousingItem item, out string error)
         {
             error = null;
             if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
             if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+            if (item == null) { error = "No layout entry is selected."; return false; }
             try
             {
                 var structure = GetStructure();
-                var manager = GetManager(GetModule());
+                var module = GetModule();
+                var manager = GetManager(module);
                 if (!CanPlace(structure) || manager == null)
                 {
                     error = "Enter Rotate Furniture mode and select the furniture you want to move.";
                     return false;
                 }
-                // ReMakePlace resolves the selected game object from the active manager's
-                // IndoorActiveObject / OutdoorActiveObject pointer. HousingStructure.ActiveItem
-                // is the transform data used by the placement functions; it is not a reliable
-                // way to discover the owning HousingGameObject through the object-list scan.
-                var module = GetModule();
+
                 var selected = module->Outdoor != null ? manager->OutdoorActive : manager->IndoorActive;
                 if (selected == null || selected->Item == null)
                 {
                     error = "No furniture is selected. Select the target furniture in-game first.";
                     return false;
                 }
-                if (item == null || selected->FurnitureKey != item.FurnitureKey)
-                {
-                    error = "The selected in-game furniture does not match this layout entry.";
-                    return false;
-                }
+
                 var previousFlags = CapturePlacementFlags();
                 var restoreFlags = HasPlaceAnywhereFlags;
                 try
@@ -236,10 +234,66 @@ namespace HousingPos
             catch (Exception ex)
             {
                 error = "Native Set failed: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native Global UI individual Set failed.");
+                return false;
+            }
+        }
+
+        // Draw on Screen buttons are attached to layout entries, not to the game's
+        // currently selected furniture. Resolve the matching live housing object by
+        // furniture identity and nearest current transform, then place that object's
+        // native item directly.
+        public bool TrySetLayoutItem(HousingItem item, out string error)
+        {
+            error = null;
+            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
+            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+            if (item == null || item.FurnitureKey == 0) { error = "This layout entry has no valid furniture identity."; return false; }
+            try
+            {
+                var structure = GetStructure();
+                var module = GetModule();
+                var manager = GetManager(module);
+                if (!CanPlace(structure) || manager == null)
+                {
+                    error = "Enter Rotate Furniture mode before using Set.";
+                    return false;
+                }
+
+                var candidates = GetObjects(manager).Where(x => x.FurnitureKey == item.FurnitureKey).ToList();
+                if (candidates.Count == 0)
+                {
+                    error = "Could not find this furniture object in the current house.";
+                    return false;
+                }
+
+                var match = candidates.Where(x => x.Stain == item.Stain)
+                    .OrderBy(x => DistanceSquared(x, item)).FirstOrDefault();
+                if (match.Pointer == IntPtr.Zero)
+                    match = candidates.OrderBy(x => DistanceSquared(x, item)).First();
+
+                var previousFlags = CapturePlacementFlags();
+                var restoreFlags = HasPlaceAnywhereFlags;
+                try
+                {
+                    SetPlaceAnywhere(true);
+                    PlaceObject(structure, match.ItemPointer, item);
+                }
+                finally
+                {
+                    if (restoreFlags) RestorePlacementFlags(previousFlags);
+                }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "Native Set failed: " + ex.Message;
                 HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native individual Set failed.");
                 return false;
             }
         }
+
+        public bool TryUpdateLayoutItem(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
 
         public bool StartSetAll(IList<HousingItem> layout, out string error)
         {

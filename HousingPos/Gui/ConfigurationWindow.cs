@@ -197,45 +197,48 @@ namespace HousingPos.Gui
             ImGui.Text("X:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            if (ImGui.InputFloat("##placeX", ref Config.PlaceX, 0.01f, 0.1f))
+            if (DrawTransformInput("##placeX", ref Config.PlaceX, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count) 
                 { 
                     Config.HousingItemList[Config.SelectedItemIndex].X = Config.PlaceX;
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                             Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
+                    ApplySelectedTransform();
                 }
-                Config.Save();
+                else Config.Save();
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            if (ImGui.InputFloat("##placeY", ref Config.PlaceY, 0.01f, 0.1f))
+            if (DrawTransformInput("##placeY", ref Config.PlaceY, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
                 {
                     Config.HousingItemList[Config.SelectedItemIndex].Y = Config.PlaceY;
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
+                    ApplySelectedTransform();
                 }
-                Config.Save();
+                else Config.Save();
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Z:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            if (ImGui.InputFloat("##placeZ", ref Config.PlaceZ, 0.01f, 0.1f))
+            if (DrawTransformInput("##placeZ", ref Config.PlaceZ, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
                 {
                     Config.HousingItemList[Config.SelectedItemIndex].Z = Config.PlaceZ;
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
+                    ApplySelectedTransform();
                 }
-                Config.Save();
+                else Config.Save();
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -243,7 +246,7 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             float rotateDegree = Config.PlaceRotate / (float)Math.PI * 180;
-            if (ImGui.InputFloat("##placeRotate", ref rotateDegree, 1f, 5f))
+            if (DrawTransformInput("##placeRotate", ref rotateDegree, 1f, 5f, -180f, 180f))
             {
                 rotateDegree = (rotateDegree + 180 + 360) % 360 - 180;
                 Config.PlaceRotate = rotateDegree / 180 * (float)Math.PI;
@@ -252,8 +255,9 @@ namespace HousingPos.Gui
                     Config.HousingItemList[Config.SelectedItemIndex].Rotate = Config.PlaceRotate;
                     if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
                         Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
+                    ApplySelectedTransform();
                 }
-                Config.Save();
+                else Config.Save();
             }
 
             if (ImGui.Button(_localizer.Localize("Cloud Upload")))
@@ -804,11 +808,49 @@ namespace HousingPos.Gui
             Config.PlaceRotate = housingItem.Rotate;
             string error = null;
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetSelected(housingItem, out error))
-                Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode and select the matching furniture item.");
+                Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
             if (housingItem.children != null && housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
             Config.Save();
         }
+        private void ApplySelectedTransform()
+        {
+            if (Config.SelectedItemIndex < 0 || Config.SelectedItemIndex >= Config.HousingItemList.Count)
+                return;
+
+            var item = Config.HousingItemList[Config.SelectedItemIndex];
+            item.X = Config.PlaceX;
+            item.Y = Config.PlaceY;
+            item.Z = Config.PlaceZ;
+            item.Rotate = Config.PlaceRotate;
+            if (item.children != null && item.children.Count > 0)
+                item.ReCalcChildrenPos();
+
+            string error = null;
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TryUpdateLayoutItem(item, out error))
+                Plugin.LogError(error ?? "Could not update the selected furniture. Enter Rotate Furniture mode.");
+            Config.Save();
+        }
+
+        private bool DrawTransformInput(string id, ref float value, float step, float fastStep, float minimum = float.MinValue, float maximum = float.MaxValue)
+        {
+            bool changed = ImGui.InputFloat(id, ref value, step, fastStep);
+            // Keep the compact numeric field, but allow a horizontal mouse drag on it
+            // to adjust the value without drawing a conventional slider track.
+            if (ImGui.IsItemHovered() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 1.0f))
+            {
+                var delta = ImGui.GetIO().MouseDelta.X;
+                if (Math.Abs(delta) > 0.001f)
+                {
+                    value += delta * step;
+                    changed = true;
+                }
+            }
+            if (changed)
+                value = Math.Max(minimum, Math.Min(maximum, value));
+            return changed;
+        }
+
         private void DrawRow(int i, HousingItem housingItem, int childIndex = -1)
         {
             ImGui.Text($"{housingItem.X:N3}"); ImGui.NextColumn();
@@ -1075,8 +1117,12 @@ namespace HousingPos.Gui
                         ImGui.SameLine();
                         if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
                         {
-                            SetFurniture(i, housingItem);
-                            Config.HiddenScreenItemHistory.Add(i);
+                            Config.SelectedItemIndex = i;
+                            string setError = null;
+                            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItem(housingItem, out setError))
+                                Plugin.LogError(setError ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
+                            else
+                                Config.HiddenScreenItemHistory.Add(i);
                             Config.Save();
                         }
                         ImGui.SameLine();
