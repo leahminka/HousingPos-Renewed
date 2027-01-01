@@ -891,8 +891,13 @@ namespace HousingPos.Gui
 
         private bool DrawTransformInput(string id, ref float value, float step, float fastStep, float minimum = float.MinValue, float maximum = float.MaxValue)
         {
-            // Apply DragFloat changes while the user is dragging so the selected
-            // furniture visibly follows the control. Double-click enables text entry.
+            // Keep the drag bar at its assigned width in both interaction modes.
+            // The step buttons are separate controls after the bar, so entering
+            // numeric-edit mode never steals width from or resizes the bar.
+            bool changed = false;
+            float scale = ImGuiHelpers.GlobalScale;
+            float buttonWidth = 16f * scale;
+
             if (string.Equals(numericEditControlId, id, StringComparison.Ordinal))
             {
                 if (focusNumericEditControl)
@@ -901,29 +906,43 @@ namespace HousingPos.Gui
                     focusNumericEditControl = false;
                 }
 
-                bool changed = ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
+                changed = ImGui.InputFloat(id, ref value, 0f, 0f, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
                 value = Math.Max(minimum, Math.Min(maximum, value));
                 if (ImGui.IsItemDeactivated())
                 {
                     numericEditControlId = null;
                     transformInputDeactivatedThisFrame = true;
                 }
-
-                return changed;
             }
-
-            bool dragChanged = ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
-            value = Math.Max(minimum, Math.Min(maximum, value));
-            if (ImGui.IsItemDeactivated())
-                transformInputDeactivatedThisFrame = true;
-
-            if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+            else
             {
-                numericEditControlId = id;
-                focusNumericEditControl = true;
+                changed = ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
+                value = Math.Max(minimum, Math.Min(maximum, value));
+                if (ImGui.IsItemDeactivated())
+                    transformInputDeactivatedThisFrame = true;
+
+                if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+                {
+                    numericEditControlId = id;
+                    focusNumericEditControl = true;
+                }
             }
 
-            return dragChanged;
+            ImGui.SameLine(0, 2f * scale);
+            if (ImGui.Button("-##" + id, new Vector2(buttonWidth, 0)))
+            {
+                value = Math.Max(minimum, Math.Min(maximum, value - step));
+                changed = true;
+            }
+
+            ImGui.SameLine(0, 2f * scale);
+            if (ImGui.Button("+##" + id, new Vector2(buttonWidth, 0)))
+            {
+                value = Math.Max(minimum, Math.Min(maximum, value + step));
+                changed = true;
+            }
+
+            return changed;
         }
 
         private void DrawRow(int i, HousingItem housingItem, int childIndex = -1)
