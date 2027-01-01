@@ -47,6 +47,7 @@ namespace HousingPos.Gui
         private bool focusNumericEditControl = false;
         private bool transformSavePending = false;
         private bool transformInputDeactivatedThisFrame = false;
+        private IntPtr lastGameSelectedTransformItemPointer = IntPtr.Zero;
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
         {
@@ -203,6 +204,11 @@ namespace HousingPos.Gui
                 if (Config.ShowTooltips && ImGui.IsItemHovered())
                     ImGui.SetTooltip("May reduce FPS");
             }
+            SyncInGameSelectedFurniture();
+            ImGui.SetWindowFontScale(0.75f);
+            ImGui.TextDisabled("↔");
+            ImGui.SetWindowFontScale(1.0f);
+            ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("X:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -219,6 +225,10 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetWindowFontScale(0.75f);
+            ImGui.TextDisabled("↕");
+            ImGui.SetWindowFontScale(1.0f);
+            ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -235,6 +245,10 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetWindowFontScale(0.75f);
+            ImGui.TextDisabled("↗");
+            ImGui.SetWindowFontScale(1.0f);
+            ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Z:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -812,6 +826,34 @@ namespace HousingPos.Gui
             Config.UploadName = string.Empty;
             Config.MakePlaceHouseSize = string.Empty;
             CanUpload = true;
+        }
+
+        private void SyncInGameSelectedFurniture()
+        {
+            if (Plugin.NativePlacement == null ||
+                !Plugin.NativePlacement.TryGetSelectedLayoutItem(
+                    Config.HousingItemList,
+                    out var selectedItem,
+                    out var selectedPointer))
+                return;
+
+            int selectedIndex = Config.HousingItemList.IndexOf(selectedItem);
+            if (selectedIndex < 0 || selectedPointer == IntPtr.Zero)
+                return;
+
+            // Only refresh the numeric controls when the player selects a different
+            // in-game object (or its layout entry changes). Never overwrite values
+            // during an active slider drag for the same selected furniture.
+            if (selectedPointer == lastGameSelectedTransformItemPointer &&
+                selectedIndex == Config.SelectedItemIndex)
+                return;
+
+            lastGameSelectedTransformItemPointer = selectedPointer;
+            Config.SelectedItemIndex = selectedIndex;
+            Config.PlaceX = selectedItem.X;
+            Config.PlaceY = selectedItem.Y;
+            Config.PlaceZ = selectedItem.Z;
+            Config.PlaceRotate = selectedItem.Rotate;
         }
 
         private void SetFurniture(int i, HousingItem housingItem)

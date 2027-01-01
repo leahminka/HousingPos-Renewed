@@ -351,6 +351,91 @@ namespace HousingPos
             return false;
         }
 
+        // Resolve the exact furniture object currently selected by the game's housing UI
+        // back to its corresponding top-level layout entry. This avoids requiring Set to
+        // establish the transform target and avoids guessing by furniture identity alone.
+        public bool TryGetSelectedLayoutItem(
+            IList<HousingItem> layout,
+            out HousingItem selectedItem,
+            out IntPtr selectedItemPointer)
+        {
+            selectedItem = null;
+            selectedItemPointer = IntPtr.Zero;
+            if (!IsAvailable || layout == null) return false;
+
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null || structure->ActiveItem == null)
+                    return false;
+
+                var activePointer = (IntPtr)structure->ActiveItem;
+                var objects = GetObjects(manager);
+                var activeMatches = objects.Where(x => x.ItemPointer == activePointer).ToList();
+                if (activeMatches.Count != 1) return false;
+
+                var activeObject = activeMatches[0];
+                var pendingTargets = layout
+                    .Where(x => x != null && x.FurnitureKey == activeObject.FurnitureKey)
+                    .Distinct()
+                    .ToList();
+                if (pendingTargets.Count == 0) return false;
+
+                var pendingObjects = objects
+                    .Where(x => x.FurnitureKey == activeObject.FurnitureKey)
+                    .ToList();
+
+                // Use the same global one-to-one assignment policy as Set: exact dye
+                // matches first, then same-identity fallback, with current position
+                // determining the closest corresponding layout entry.
+                foreach (var exactDyeOnly in new[] { true, false })
+                {
+                    var pairs = pendingTargets
+                        .SelectMany(target => pendingObjects
+                            .Where(obj => !exactDyeOnly || obj.Stain == target.Stain)
+                            .Select(obj => new
+                            {
+                                Target = target,
+                                Object = obj,
+                                Distance = DistanceSquared(obj, target)
+                            }))
+                        .OrderBy(pair => pair.Distance)
+                        .ToList();
+
+                    foreach (var pair in pairs)
+                    {
+                        if (!pendingTargets.Any(x => ReferenceEquals(x, pair.Target)) ||
+                            !pendingObjects.Any(x => x.Pointer == pair.Object.Pointer))
+                            continue;
+
+                        if (pair.Object.Pointer == activeObject.Pointer)
+                        {
+                            var equallyClose = pendingObjects.Count(obj =>
+                                (!exactDyeOnly || obj.Stain == pair.Target.Stain) &&
+                                Math.Abs(DistanceSquared(obj, pair.Target) - pair.Distance) <= 0.0001f);
+                            if (equallyClose > 1) return false;
+
+                            selectedItem = pair.Target;
+                            selectedItemPointer = activePointer;
+                            selectedTransformItemPointer = activePointer;
+                            selectedTransformFurnitureKey = activeObject.FurnitureKey;
+                            return true;
+                        }
+
+                        pendingTargets.RemoveAll(x => ReferenceEquals(x, pair.Target));
+                        pendingObjects.RemoveAll(x => x.Pointer == pair.Object.Pointer);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                HousingPos.PluginLog.Warning(ex, "HousingPos Renewed: could not resolve the in-game selected furniture for transform controls.");
+            }
+
+            return false;
+        }
+
         public bool TryUpdateLayoutItem(HousingItem item, out string error)
             => TryUpdateLayoutItem(item, null, out error);
 
