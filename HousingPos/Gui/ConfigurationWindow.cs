@@ -169,7 +169,7 @@ namespace HousingPos.Gui
                 ImGui.SetTooltip(_localizer.Localize("Add Export button to the single furnitures."));
             if (ImGui.Checkbox(_localizer.Localize("Draw on screen"), ref Config.DrawScreen)) Config.Save();
             if (Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip(_localizer.Localize("Draw items on screen."));
+                ImGui.SetTooltip(_localizer.Localize("May reduce FPS"));
             
             if (Config.DrawScreen)
             {
