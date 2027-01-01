@@ -45,5 +45,5 @@ HousingPos Renewed is a Dalamud plugin targeting API level 15. A compatible FFXI
 
 - **Original author:** [Bluefissure](https://github.com/Bluefissure/HousingPos)
 - **Maintainer:** [leahminka](https://github.com/leahminka)
-- **Native placement reference:** [ReMakePlace](https://github.com/ReMakePlace/plugin) (adapted with permission from its creator).
+- **Native placement reference:** [ReMakePlace](https://github.com/ReMakePlace/plugin)
 - **Cloud backend:** [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos)
