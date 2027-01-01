@@ -166,11 +166,8 @@ namespace HousingPos
                 // salt stable so existing uploader hashes remain compatible.
                 if (Config.Version < 1)
                 {
-                    if (string.IsNullOrWhiteSpace(Config.DefaultCloudUri) ||
-                        string.Equals(Config.DefaultCloudUri.TrimEnd('/'), "https://api.4c43.work/ffxiv", StringComparison.OrdinalIgnoreCase))
-                        Config.DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
-                    if (string.IsNullOrWhiteSpace(Config.Md5Salt))
-                        Config.Md5Salt = "CSKM153q";
+                    Config.DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
+                    Config.Md5Salt = "CSKM153q";
                     Config.Version = 1;
                 }
                 Config.UILanguage = "en";
