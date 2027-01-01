@@ -30,7 +30,13 @@ namespace HousingPos.Gui
         public Configuration Config => Plugin.Config;
         private Localizer _localizer;
         private string CustomTag = string.Empty;
+        private readonly List<string> SelectedUploadTags = new();
+        private readonly List<string> CustomUploadTags = new();
+        private const string HouseTypeTagPrefix = "__housingpos_housetype=";
+        private static readonly string[] UploadTagOptions = { "Whole House", "Far Eastern", "Modern", "Plants", "Loft", "Cartoon Style" };
+        private static readonly string[] UploadHouseTypes = { "Apartment", "Private Chambers", "Small", "Medium", "Large" };
         private string ImportNameSearch = string.Empty;
+        private string FurnitureSearch = string.Empty;
         private string ImportTagSearch = string.Empty;
         private string ImportCategory = string.Empty;
         private int ImportSortMode = 0;
@@ -155,9 +161,6 @@ namespace HousingPos.Gui
                 ImGui.SetTooltip(_localizer.Localize("Preview remains active while enabled. Disable Preview to restore your original house."));
             }
 
-            if (ImGui.Checkbox(_localizer.Localize("BDTH"), ref Config.BDTH)) Config.Save();
-            if (Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip(_localizer.Localize("BDTH integrate: leave the position set to BDTH."));
             ImGui.SameLine();
             if (ImGui.Checkbox(_localizer.Localize("Single Export"), ref Config.SingleExport)) Config.Save();
             if (Config.ShowTooltips && ImGui.IsItemHovered())
@@ -255,9 +258,7 @@ namespace HousingPos.Gui
             if (ImGui.Button(_localizer.Localize("Cloud Upload")))
             {
                 Config.UploadItems = Config.HousingItemList;
-                CanUpload = true;
-                //Config.Tags.Clear();
-                Config.UploadName = "";
+                PrepareUpload();
                 Config.Save();
             }
             ImGui.SameLine();
@@ -421,6 +422,11 @@ namespace HousingPos.Gui
                     }
                 }
             }
+            // Keep furniture search on the bottom control row, left of Create List.
+            // The remaining width adapts to the current window width and UI scale.
+            ImGui.SetNextItemWidth(Math.Max(120 * ImGuiHelpers.GlobalScale,
+                ImGui.GetContentRegionAvail().X - (270 * ImGuiHelpers.GlobalScale)));
+            ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
             ImGui.SameLine(ImGui.GetColumnWidth() - (260 * ImGuiHelpers.GlobalScale));
             if (ImGui.Button("Create List"))
             {
@@ -459,7 +465,7 @@ namespace HousingPos.Gui
                 }
                 Config.Save();
             }
-            if (ImGui.IsItemHovered())
+            if (Config.ShowTooltips && ImGui.IsItemHovered())
                 ImGui.SetTooltip("Group lets you combine selected furniture into one parent item. Click Group, select the parent furniture first, then select the furniture to attach as children. Click Grouping again to finish. The child furniture keeps its position relative to the parent, so moving the parent moves the whole group.");
 
         }
@@ -560,20 +566,27 @@ namespace HousingPos.Gui
             Plugin.Log($"Exported {furniture.Count} furniture items to MakePlace file: {filePath}");
         }
 
-        private void BDTHSet(int i, HousingItem housingItem)
+        private void PrepareUpload()
+        {
+            SelectedUploadTags.Clear();
+            CustomUploadTags.Clear();
+            CustomTag = string.Empty;
+            Config.UploadName = string.Empty;
+            Config.MakePlaceHouseSize = string.Empty;
+            CanUpload = true;
+        }
+
+        private void SetFurniture(int i, HousingItem housingItem)
         {
             Config.SelectedItemIndex = i;
             Config.PlaceX = housingItem.X;
             Config.PlaceY = housingItem.Y;
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
-            string bdthCommand = "/bdth";
-            bdthCommand += $" {housingItem.X.ToString(CultureInfo.InvariantCulture)}";
-            bdthCommand += $" {housingItem.Y.ToString(CultureInfo.InvariantCulture)}";
-            bdthCommand += $" {housingItem.Z.ToString(CultureInfo.InvariantCulture)}";
-            bdthCommand += $" {housingItem.Rotate.ToString(CultureInfo.InvariantCulture)}";
-            HousingPos.CommandManager.ProcessCommand(bdthCommand);
-            if (housingItem.children.Count > 0)
+            string error = null;
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetSelected(housingItem, out error))
+                Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode and select the matching furniture item.");
+            if (housingItem.children != null && housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
             Config.Save();
         }
@@ -586,14 +599,9 @@ namespace HousingPos.Gui
             var colorName = HousingPos.Data.GetExcelSheet<Stain>().GetRow(housingItem.Stain).Name;
             ImGui.Text($"{colorName}"); ImGui.NextColumn();
             string uniqueID = childIndex == -1 ? i.ToString() : i.ToString() + "_" + childIndex.ToString();
-            if (Config.BDTH)
-            {
-                if (ImGui.Button(_localizer.Localize("Set") + "##" + uniqueID))
-                {
-                    BDTHSet(i, housingItem);
-                }
-                ImGui.NextColumn();
-            }
+            if (ImGui.Button(_localizer.Localize("Set") + "##" + uniqueID))
+                SetFurniture(i, housingItem);
+            ImGui.NextColumn();
             if (Config.Grouping)
             {
                 var index = Config.GroupingList.IndexOf(i);
@@ -635,8 +643,7 @@ namespace HousingPos.Gui
                         List<HousingItem> tempList = new List<HousingItem>();
                         tempList.Add(housingItem);
                         Config.UploadItems = tempList;
-                        CanUpload = true;
-                        Config.UploadName = "";
+                        PrepareUpload();
                         Config.Save();
                     }
                 }
@@ -645,9 +652,54 @@ namespace HousingPos.Gui
         }
         private void DrawItemList()
         {
-            // name, x, t, z, r, color, set
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.IsAvailable)
+            {
+                ImGui.TextColored(new Vector4(1.0f, 0.65f, 0.2f, 1.0f), "Native placement could not initialize. Check the plugin log.");
+            }
+            else if (Plugin.NativePlacement.IsRunning)
+            {
+                if (ImGui.Button("Cancel Set All"))
+                    Plugin.NativePlacement.CancelSetAll();
+                ImGui.SameLine();
+                ImGui.TextUnformatted(Plugin.NativePlacement.ProgressText);
+            }
+            else
+            {
+                if (ImGui.Button("Set All"))
+                    ImGui.OpenPopup("Confirm Set All");
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(110 * ImGuiHelpers.GlobalScale);
+                int interval = Math.Max(100, Config.NativePlacementIntervalMs);
+                if (ImGui.DragInt("Interval (ms)", ref interval, 10, 100, 3000))
+                {
+                    Config.NativePlacementIntervalMs = Math.Max(100, Math.Min(3000, interval));
+                    Config.Save();
+                }
+                if (!string.IsNullOrEmpty(Plugin.NativePlacement.ProgressText))
+                {
+                    ImGui.SameLine();
+                    ImGui.TextUnformatted(Plugin.NativePlacement.ProgressText);
+                }
+                if (ImGui.BeginPopupModal("Confirm Set All", ImGuiWindowFlags.AlwaysAutoResize))
+                {
+                    ImGui.TextUnformatted("This will reposition the matching furniture in your current house.");
+                    ImGui.TextUnformatted("Make sure the correct layout is loaded and you are in Rotate Furniture mode.");
+                    if (ImGui.Button("Start Set All"))
+                    {
+                        if (!Plugin.NativePlacement.StartSetAll(Config.HousingItemList, out var placementError))
+                            Plugin.LogError(placementError);
+                        ImGui.CloseCurrentPopup();
+                    }
+                    ImGui.SameLine();
+                    if (ImGui.Button("Cancel##ConfirmSetAll"))
+                        ImGui.CloseCurrentPopup();
+                    ImGui.EndPopup();
+                }
+            }
+
+            // name, x, y, z, rotation, color, set
             int columns = 6;
-            if (Config.BDTH) columns += 1;
+            columns += 1;
             if (Config.SingleExport) columns += 1;
             if (Config.Grouping) columns += 1;
             ImGui.Columns(columns, "ItemList", true);
@@ -658,10 +710,10 @@ namespace HousingPos.Gui
             ImGui.Text(_localizer.Localize("Z")); ImGui.NextColumn();
             ImGui.Text(_localizer.Localize("Rotate")); ImGui.NextColumn();
             ImGui.Text(_localizer.Localize("Color")); ImGui.NextColumn();
-            if (Config.BDTH)
-            {
-                ImGui.Text(_localizer.Localize("BDTH Set")); ImGui.NextColumn();
-            }
+            ImGui.Text(_localizer.Localize("Set"));
+            if (Config.ShowTooltips && ImGui.IsItemHovered())
+                ImGui.SetTooltip("Select the matching furniture in Rotate Furniture mode, then click Set to apply this layout entry's position and rotation.");
+            ImGui.NextColumn();
             if (Config.Grouping)
             {
                 ImGui.Text(_localizer.Localize("Grouping")); ImGui.NextColumn();
@@ -671,9 +723,19 @@ namespace HousingPos.Gui
                 ImGui.Text(_localizer.Localize("Single Export")); ImGui.NextColumn();
             }
             ImGui.Separator();
-            for (int i = 0; i < Config.HousingItemList.Count(); i++)
+            string furnitureQuery = FurnitureSearch.Trim();
+            var visibleFurniture = Config.HousingItemList
+                .Select((item, index) => new { Item = item, Index = index })
+                .Where(entry => string.IsNullOrWhiteSpace(furnitureQuery)
+                    || (entry.Item.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (entry.Item.children != null && entry.Item.children.Any(child =>
+                        (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0)))
+                .ToList();
+
+            foreach (var entry in visibleFurniture)
             {
-                var housingItem = Config.HousingItemList[i];
+                int i = entry.Index;
+                var housingItem = entry.Item;
                 var displayName = housingItem.Name;
                 if (i == Config.SelectedItemIndex)
                     displayName = '\ue06f' + displayName;
@@ -707,6 +769,11 @@ namespace HousingPos.Gui
                         DrawIcon(item.Value.Icon, new Vector2(20, 20));
                         ImGui.SameLine();
                     }
+                    bool hasMatchingChild = !string.IsNullOrWhiteSpace(furnitureQuery)
+                        && housingItem.children.Any(child =>
+                            (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (hasMatchingChild)
+                        ImGui.SetNextItemOpen(true, ImGuiCond.Always);
                     bool open1 = ImGui.TreeNode(displayName);
                     ImGui.NextColumn();
                     DrawRow(i, housingItem);
@@ -715,6 +782,9 @@ namespace HousingPos.Gui
                         for (int j = 0; j < housingItem.children.Count; j++)
                         {
                             var childItem = housingItem.children[j];
+                            if (!string.IsNullOrWhiteSpace(furnitureQuery)
+                                && (childItem.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) < 0)
+                                continue;
                             displayName = childItem.Name;
                             item = HousingPos.Data.GetExcelSheet<Item>().GetRow(childItem.ItemKey);
                             if (item != null)
@@ -781,14 +851,11 @@ namespace HousingPos.Gui
                             ImGui.Text(displayName);
                         }
                         ImGui.SameLine();
-                        if (Config.BDTH)
+                        if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
                         {
-                            if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
-                            {
-                                BDTHSet(i, housingItem);
-                                Config.HiddenScreenItemHistory.Add(i);
-                                Config.Save();
-                            }
+                            SetFurniture(i, housingItem);
+                            Config.HiddenScreenItemHistory.Add(i);
+                            Config.Save();
                         }
                         ImGui.SameLine();
                         if (Config.Grouping)
@@ -918,10 +985,14 @@ namespace HousingPos.Gui
                 string.Equals(location.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase))
                 return null;
 
+            string normalized = location.Trim();
+            foreach (var type in UploadHouseTypes)
+            {
+                if (string.Equals(normalized, type, StringComparison.OrdinalIgnoreCase))
+                    return type;
+            }
+
             // Match complete housing-type words, not arbitrary substrings.
-            // In particular, "Private Chambers" must not match "Private House".
-            // Keep private chambers as their own category before generic
-            // house terminology so they remain independently sortable.
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\b(Private\s+Chambers?|Private\s+Room|FC\s+Room|Free\s+Company\s+Room)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Private Chambers";
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bApartment\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
@@ -936,25 +1007,47 @@ namespace HousingPos.Gui
             return null;
         }
 
+        private static string? GetCloudCategory(CloudMap map)
+        {
+            var metadata = (map?.Tags ?? string.Empty)
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(tag => tag.Trim())
+                .FirstOrDefault(tag => tag.StartsWith(HouseTypeTagPrefix, StringComparison.OrdinalIgnoreCase));
+
+            if (!string.IsNullOrEmpty(metadata))
+            {
+                var value = metadata.Substring(HouseTypeTagPrefix.Length).Trim();
+                var matched = UploadHouseTypes.FirstOrDefault(type =>
+                    string.Equals(type, value, StringComparison.OrdinalIgnoreCase));
+                if (matched != null)
+                    return matched;
+            }
+
+            return GetCloudCategory(GetCloudLocationText(map));
+        }
+
         private void DrawImportRow(int i, CloudMap cloudMap)
         {
             string uniqueId = i.ToString();
             string locationText = GetCloudLocationText(cloudMap);
-            bool isUnknown = GetCloudCategory(locationText) == null;
+            string category = GetCloudCategory(cloudMap);
+            string displayLocation = category == null ? locationText :
+                (string.Equals(category, locationText, StringComparison.OrdinalIgnoreCase) ? category : $"{category} — {locationText}");
+            bool isUnknown = category == null;
 
             ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
             // Emphasize the existing location/category indicator itself. Do not
             // append a second warning label or recolor the layout name/whole row.
             if (isUnknown)
-                ImGui.TextColored(new Vector4(1.0f, 0.30f, 0.30f, 1.0f), locationText);
+                ImGui.TextColored(new Vector4(1.0f, 0.30f, 0.30f, 1.0f), displayLocation);
             else
-                ImGui.TextUnformatted(locationText);
+                ImGui.TextUnformatted(displayLocation);
             ImGui.NextColumn();
-            ImGui.Text($"{cloudMap.Tags}"); ImGui.NextColumn();
+            ImGui.Text(string.Join(", ", GetCloudTags(cloudMap))); ImGui.NextColumn();
             if (ImGui.Button(_localizer.Localize("Import") + "##" + uniqueId))
             {
                 Config.LocationId = cloudMap.LocationId;
-                Config.MakePlaceHouseSize = GetCloudCategory(GetCloudLocationText(cloudMap)) ?? string.Empty;
+                Config.MakePlaceHouseSize = GetCloudCategory(cloudMap) ?? string.Empty;
                 Config.Save();
                 HousingPos.PluginLog.Info("CloudMap Hash: {0}", cloudMap.Hash);
                 if (cloudMap.Hash != "")
@@ -985,7 +1078,7 @@ namespace HousingPos.Gui
             return (map?.Tags ?? string.Empty)
                 .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(tag => tag.Trim())
-                .Where(tag => tag.Length > 0)
+                .Where(tag => tag.Length > 0 && !tag.StartsWith(HouseTypeTagPrefix, StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -993,9 +1086,9 @@ namespace HousingPos.Gui
         {
             if (string.IsNullOrWhiteSpace(query)) return true;
 
-            var tags = map?.Tags ?? string.Empty;
+            var tags = string.Join(", ", GetCloudTags(map));
             var location = GetCloudLocationText(map);
-            var category = GetCloudCategory(location) ?? string.Empty;
+            var category = GetCloudCategory(map) ?? string.Empty;
             var district = location;
             var fields = new[] { tags, category, location, district };
             var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -1064,7 +1157,7 @@ namespace HousingPos.Gui
                 var nameMatches = string.IsNullOrWhiteSpace(ImportNameSearch) ||
                     (map.Name ?? string.Empty).IndexOf(ImportNameSearch.Trim(), StringComparison.OrdinalIgnoreCase) >= 0;
 
-                string category = GetCloudCategory(GetCloudLocationText(map));
+                string category = GetCloudCategory(map);
                 // Unknown layouts deliberately belong to every selected category.
                 var categoryMatches = string.IsNullOrEmpty(ImportCategory) ||
                     category == null ||
@@ -1115,217 +1208,173 @@ namespace HousingPos.Gui
         }
         protected override void DrawUploadUi()
         {
-            uint buf_size = 255;
-            ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(400, 300), ImGuiCond.FirstUseEver);
-            if (ImGui.Begin($"{Plugin.Name} - Upload", ref WindowCanUpload, ImGuiWindowFlags.NoScrollWithMouse))
+            ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(440, 440), ImGuiCond.FirstUseEver);
+            if (ImGui.Begin($"{Plugin.Name} - Cloud Upload", ref WindowCanUpload, ImGuiWindowFlags.NoScrollWithMouse))
             {
-
-                if (ImGui.BeginChild("##SettingUpload"))
+                if (ImGui.BeginChild("##SettingUpload", new Vector2(0, -ImGui.GetFrameHeightWithSpacing()), false))
                 {
-                    ImGui.TextUnformatted(_localizer.Localize("Server Address:"));
-                    if (Config.ShowTooltips && ImGui.IsItemHovered())
-                        ImGui.SetTooltip(_localizer.Localize("Open server which stores all uploaded data."));
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Server Address:")).X - (16 * ImGuiHelpers.GlobalScale));
-                    if (ImGui.InputText("##ServerAddr", ref Config.DefaultCloudUri, 255))
-                    {
-                        Config.Save();
-                    }
-                    ImGui.TextUnformatted(_localizer.Localize("Md5 Salt:"));
-                    if (Config.ShowTooltips && ImGui.IsItemHovered())
-                        ImGui.SetTooltip(_localizer.Localize("Salt used to encrypt your user id."));
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Md5 Salt:")).X - (16 * ImGuiHelpers.GlobalScale));
-                    if (ImGui.InputText("##Md5Salt", ref Config.Md5Salt, 255))
-                    {
-                        Config.Save();
-                    }
-                    /*
-                    ImGui.TextUnformatted(_localizer.Localize("Serverless Api:"));
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Serverless Api:")).X - (16 * ImGuiHelpers.GlobalScale));
-                    if (ImGui.InputText("##ServerlessApi", ref Config.API_BASE_URL, 255))
-                    {
-                        Config.Save();
-                    }
-                    */
-                    ImGui.Checkbox(_localizer.Localize("Anonymous"), ref Config.Anonymous);
+                    ImGui.TextUnformatted("Upload your housing layout");
+                    ImGui.Separator();
 
-                    ImGui.Text(_localizer.Localize("Upload Name:"));
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Upload Name:")).X - (16 * ImGuiHelpers.GlobalScale));
-                    ImGui.InputText("##UploadName", ref Config.UploadName, (int)buf_size);
-                    if (Config.Tags.Count() == 0)
-                    {
-                        Config.Tags = new List<string>() { _localizer.Localize("Combination"),
-                        _localizer.Localize("WholeHouse"),
-                        _localizer.Localize("Far Eastern-style"),
-                        _localizer.Localize("Modern-style"),
-                        _localizer.Localize("Plants"),
-                        _localizer.Localize("Loft-style"),
-                        _localizer.Localize("Cartoon-style")};
-                        Config.TagsSelectList = new List<bool>() { false, false, false, false, false, false, false };
-                        Config.Save();
-                    }
+                    ImGui.TextUnformatted("Upload name *");
+                    ImGui.SetNextItemWidth(-1);
+                    ImGui.InputText("##UploadName", ref Config.UploadName, 255);
+                    ImGui.TextDisabled("Required — give this layout a name.");
 
-                    ImGui.Text(_localizer.Localize("Selected Tags:"));
-                    for (int i = 0; i < Config.Tags.Count(); i++)
+                    ImGui.Spacing();
+                    ImGui.TextUnformatted("House type *");
+                    string houseTypeLabel = string.IsNullOrWhiteSpace(Config.MakePlaceHouseSize)
+                        ? "Select a house type..."
+                        : Config.MakePlaceHouseSize;
+                    ImGui.SetNextItemWidth(-1);
+                    if (ImGui.BeginCombo("##UploadHouseType", houseTypeLabel))
                     {
-                        var showText = Config.Tags[i];
-                        Vector4 Selected = new Vector4(255, 71, 71, 255);
-                        if (Config.TagsSelectList[i])
+                        foreach (var type in UploadHouseTypes)
                         {
-                            ImGui.SameLine();
-                            ImGui.SetNextItemWidth(ImGui.CalcTextSize(Config.Tags[i]).X);
-                            ImGui.TextColored(Selected, showText);
+                            if (ImGui.Selectable(type, string.Equals(Config.MakePlaceHouseSize, type, StringComparison.OrdinalIgnoreCase)))
+                                Config.MakePlaceHouseSize = type;
+                        }
+                        ImGui.EndCombo();
+                    }
+                    ImGui.TextDisabled("Required — choose Apartment, Private Chambers, Small, Medium, or Large.");
+
+                    ImGui.Spacing();
+                    ImGui.TextUnformatted("Tags (optional)");
+                    ImGui.TextDisabled("Choose only the tags that describe this layout.");
+                    foreach (var tag in UploadTagOptions)
+                    {
+                        bool selected = SelectedUploadTags.Contains(tag, StringComparer.OrdinalIgnoreCase);
+                        if (ImGui.Selectable(tag, selected))
+                        {
+                            if (selected)
+                                SelectedUploadTags.RemoveAll(value => string.Equals(value, tag, StringComparison.OrdinalIgnoreCase));
+                            else
+                                SelectedUploadTags.Add(tag);
                         }
                     }
 
-                    ImGui.Text(_localizer.Localize("Available Tags:"));
+                    ImGui.Spacing();
+                    ImGui.TextUnformatted("Custom tag (optional)");
+                    ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X - (68 * ImGuiHelpers.GlobalScale));
+                    ImGui.InputText("##CustomUploadTag", ref CustomTag, 40);
                     ImGui.SameLine();
-                    for (int i = 0; i < Config.Tags.Count(); i++)
+                    if (ImGui.Button("Add##CustomUploadTag") && !string.IsNullOrWhiteSpace(CustomTag))
                     {
-                        if (i % 8 != 0)
-                            ImGui.SameLine();
-                        ImGui.SetNextItemWidth(ImGui.CalcTextSize(Config.Tags[i]).X);
-                        var buttonText = Config.Tags[i];
-                        //Vector4 Unselect = new Vector4(0, 255, 0, 255);
-                        //Vector4 Selected = new Vector4(255, 0, 0, 255);
-                        if (ImGui.RadioButton(_localizer.Localize(buttonText), Config.TagsSelectList[i]))
-                        {
-                            Config.TagsSelectList[i] = !Config.TagsSelectList[i];
-                            Config.Save();
-                        }
+                        string custom = CustomTag.Trim();
+                        if (!CustomUploadTags.Contains(custom, StringComparer.OrdinalIgnoreCase))
+                            CustomUploadTags.Add(custom);
+                        CustomTag = string.Empty;
                     }
-                    ImGui.Text(_localizer.Localize("Add Custom Tags:"));
-                    ImGui.SameLine();
-                    ImGui.SetNextItemWidth(50 * ImGuiHelpers.GlobalScale);
-                    ImGui.InputText("##CustomTags", ref this.CustomTag, 20);
-                    if (!string.IsNullOrEmpty(this.CustomTag))
+                    for (int i = 0; i < CustomUploadTags.Count; i++)
                     {
+                        ImGui.PushID("CustomTag" + i);
+                        ImGui.TextUnformatted(CustomUploadTags[i]);
                         ImGui.SameLine();
-                        if (ImGui.Button(_localizer.Localize("Add")))
+                        if (ImGui.SmallButton("Remove"))
                         {
-                            Config.Tags.Add(this.CustomTag);
-                            Config.TagsSelectList.Add(true);
-                            this.CustomTag = string.Empty;
-                            Config.Save();
+                            CustomUploadTags.RemoveAt(i);
+                            ImGui.PopID();
+                            break;
                         }
+                        ImGui.PopID();
                     }
 
+                    ImGui.Spacing();
+                    ImGui.Separator();
+                    ImGui.Checkbox("Upload anonymously", ref Config.Anonymous);
                     if (!Config.Anonymous)
                     {
-                        ImGui.Text(_localizer.Localize("Uploader:"));
-                        ImGui.SameLine();
-                        ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Uploader:")).X - (16 * ImGuiHelpers.GlobalScale));
-                        ImGui.InputText("##Uploader", ref Config.Uploader, (int)buf_size);
+                        ImGui.TextUnformatted("Uploader name");
+                        ImGui.SetNextItemWidth(-1);
+                        ImGui.InputText("##Uploader", ref Config.Uploader, 255);
                     }
                     else
+                    {
                         Config.Uploader = "Anonymous";
-                    ImGui.Text(String.Format(_localizer.Localize("Here are {0} items that will be sent."), Config.UploadItems.Count));
-                    if (ImGui.Button(_localizer.Localize("Send Data")))
-                    {
-                        Config.Save();
-                        if (Config.UploadName.Trim() == "")
-                        {
-                            Plugin.LogError($"Error while Postdata: Empty name cannot be uploaded.");
-                            CanUpload = false;
-                        }
-                        else if (Config.UploadItems.Count() == 0)
-                        {
-                            Plugin.LogError($"Error while Postdata: No items will be uploaded.");
-                            CanUpload = false;
-                        }
-                        else
-                        {
-                            string str = JsonConvert.SerializeObject(Config.UploadItems);
-                            //Plugin.Log(str);
-                            string tags = "";
-                            for (int i = 0; i < Config.Tags.Count(); i++)
-                            {
-                                if (Config.TagsSelectList[i])
-                                    tags += Config.Tags[i] + ",";
-                            }
-                            if (tags.Length > 0)
-                                tags = tags.Remove(tags.Length - 1);
-                            //Plugin.Log(tags);
-                            var cid = HousingPos.PlayerState.ContentId.ToString();
-
-                            Task<string> posttask = HttpPost.Post(Config.DefaultCloudUri, Config.LocationId, Config.UploadName, str, tags, Config.Uploader, cid, Config.Md5Salt);
-                            CanUpload = false;
-                            Plugin.Log(String.Format(_localizer.Localize("Uploading {0} items to Cloud."), Config.UploadItems.Count));
-                            posttask.ContinueWith((t) => {
-                                try
-                                {
-                                    string res = posttask.Result;
-                                    Plugin.Log(res);
-                                }
-                                catch (AggregateException e)
-                                {
-                                    foreach (var errInner in e.InnerExceptions)
-                                    {
-                                        Plugin.LogError($"Error while Postdata: {errInner.Message}", e.ToString()); //this will call ToString() on the inner execption and get you message, stacktrace and you could perhaps drill down further into the inner exception of it if necessary 
-                                    }
-                                    CanUpload = true;
-                                }
-                            });
-                        }
-
                     }
-                    /*
-                    ImGui.SameLine();
-                    if (ImGui.Button(_localizer.Localize("Send Data To Leancloud")))
+
+                    ImGui.Text($"Layout contains {Config.UploadItems.Count} items.");
+                    if (ImGui.Button("Advanced server settings"))
+                        ImGui.OpenPopup("##CloudAdvancedSettings");
+                    if (ImGui.BeginPopup("##CloudAdvancedSettings"))
+                    {
+                        ImGui.TextUnformatted("Advanced cloud configuration");
+                        ImGui.Separator();
+                        ImGui.TextUnformatted("Server address");
+                        ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
+                        if (ImGui.InputText("##ServerAddr", ref Config.DefaultCloudUri, 255))
+                            Config.Save();
+                        ImGui.TextUnformatted("MD5 salt");
+                        ImGui.SetNextItemWidth(320 * ImGuiHelpers.GlobalScale);
+                        if (ImGui.InputText("##Md5Salt", ref Config.Md5Salt, 255))
+                            Config.Save();
+                        ImGui.TextDisabled("Change these only if you are configuring a different compatible cloud server.");
+                        ImGui.EndPopup();
+                    }
+
+                    ImGui.Spacing();
+                    bool validName = !string.IsNullOrWhiteSpace(Config.UploadName);
+                    bool validHouseType = UploadHouseTypes.Contains(Config.MakePlaceHouseSize, StringComparer.OrdinalIgnoreCase);
+                    bool validItems = Config.UploadItems != null && Config.UploadItems.Count > 0;
+                    if (!validName)
+                        ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "Upload name is required.");
+                    if (!validHouseType)
+                        ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "Select a house type before uploading.");
+                    if (!validItems)
+                        ImGui.TextColored(new Vector4(1f, 0.35f, 0.35f, 1f), "There are no items to upload.");
+
+                    ImGui.BeginDisabled(!validName || !validHouseType || !validItems);
+                    if (ImGui.Button("Upload layout"))
                     {
                         Config.Save();
-                        if (Config.UploadItems.Count() == 0)
+                        string itemsJson = JsonConvert.SerializeObject(Config.UploadItems);
+                        var allTags = SelectedUploadTags.Concat(CustomUploadTags).ToList();
+                        // Store house type as a reserved metadata tag. This preserves the
+                        // existing API/database schema and the territory LocationId while
+                        // allowing old servers and old layouts to remain readable.
+                        allTags.Add(HouseTypeTagPrefix + Config.MakePlaceHouseSize);
+                        string tags = string.Join(",", allTags.Distinct(StringComparer.OrdinalIgnoreCase));
+                        var contentId = HousingPos.PlayerState.ContentId.ToString();
+                        var uploadTask = HttpPost.Post(Config.DefaultCloudUri, Config.LocationId,
+                            Config.UploadName.Trim(), itemsJson, tags, Config.Uploader,
+                            contentId, Config.Md5Salt);
+                        CanUpload = false;
+                        Plugin.Log($"Uploading {Config.UploadItems.Count} items to Cloud.");
+                        uploadTask.ContinueWith(task =>
                         {
-                            Plugin.LogError($"Error while Postdata: No Items Can Be Upload");
-                            CanUpload = false;
-                        }
-                        else
-                        {
-                            string str = JsonConvert.SerializeObject(Config.UploadItems);
-                            //Plugin.Log(str);
-                            string tags = "";
-                            for (int i = 0; i < Config.Tags.Count(); i++)
+                            if (task.IsFaulted || task.IsCanceled)
                             {
-                                if (Config.TagsSelectList[i])
-                                    tags += Config.Tags[i] + ",";
+                                var message = task.Exception?.GetBaseException().Message ?? "Upload was cancelled.";
+                                Plugin.LogError($"Cloud upload failed: {message}", task.Exception?.ToString() ?? message);
+                                CanUpload = true;
+                                return;
                             }
-                            if (tags.Length > 0)
-                                tags = tags.Remove(tags.Length - 1);
-                            //Plugin.Log(tags);
-                            var cid = Plugin.Interface.ClientState.LocalContentId.ToString();
-                            CanUpload = false;
-                            Task<string> sessionToken = HttpPost.Login(Config.API_BASE_URL,cid);
-                            sessionToken.ContinueWith((t) => {
-                                JObject res = JObject.Parse(t.Result);
-                                Config.SessionToken = res["sessionToken"].ToString();
+
+                            string result = task.Result ?? string.Empty;
+                            Plugin.Log(result);
+                            if (result.IndexOf("Success", StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                SelectedUploadTags.Clear();
+                                CustomUploadTags.Clear();
+                                CustomTag = string.Empty;
+                                Config.MakePlaceHouseSize = string.Empty;
                                 Config.Save();
-                                Task<string> posttask = HttpPost.PostWithLeanCloud(Config.API_BASE_URL, Config.CLASS_NAME, Config.Location, Config.UploadName, str, tags, Config.Uploader, Config.SessionToken);
-                                    posttask.ContinueWith((tt) => {
-                                    try
-                                    {
-                                        string res2 = tt.Result;
-                                        Plugin.Log(String.Format(_localizer.Localize("Exported {0} items to Cloud."), Config.UploadItems.Count));
-
-                                    }
-                                    catch (Exception e)
-                                    {
-                                        Plugin.LogError($"Error while Postdata: {e.Message}");
-                                        CanUpload = true;
-                                    }
-                                });
-                            });
-                        }
+                            }
+                            else
+                            {
+                                CanUpload = true;
+                            }
+                        });
                     }
-                    */
+                    ImGui.EndDisabled();
+
                     ImGui.SameLine();
-                    if (ImGui.Button(_localizer.Localize("Cancel")))
+                    if (ImGui.Button("Cancel"))
                     {
-                        Config.Save();
+                        PrepareUpload();
                         CanUpload = false;
                     }
+
                     Config.Save();
                     ImGui.EndChild();
                 }
@@ -1333,6 +1382,7 @@ namespace HousingPos.Gui
                 ImGui.End();
             }
         }
+
         protected override void DrawImportUi()
         {
             ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(520, 430), ImGuiCond.FirstUseEver);

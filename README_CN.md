@@ -18,7 +18,7 @@ Clear the furniture list before entering the room when you want to capture a fre
 
 **Preview:** Enable **Preview**, leave the house, and enter it again to apply the selected decoration plan locally. To disable preview, leave the house before switching it off. The preview is client-side and does not permanently place furniture on the server.
 
-**BDTH:** When enabled, HousingPos integrates with [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin). The placement control can invoke BDTH's placement command.
+**Native placement:** Enter Rotate Furniture mode, select the matching in-game furniture, then click **Set** beside its saved layout entry. **Set All** matches saved entries to furniture already placed in the house and applies their positions sequentially. The placement interval is configurable, and an active Set All operation can be cancelled.
 
 ## Importing and exporting a whole house
 
@@ -31,7 +31,7 @@ Clear the furniture list before entering the room when you want to capture a fre
 - Click **Group** to enter group-selection mode and add furniture to the group. The first item is the base item; the other items are stored using coordinates relative to it.
 - When selection is complete, toggle group mode off. The selected furniture is attached to the base item's data, and the group can then be exported using **Single Export**.
 - Enable **Single Export** to export an individual furniture item or a group separately.
-- To reposition a group, change the base furniture's X/Y/Z/rotation values (the coordinate convention used by BDTH). The remaining furniture positions are recalculated relative to the base item.
+- To reposition a group, change the base furniture's X/Y/Z/rotation values. The remaining furniture positions are recalculated relative to the base item. The remaining furniture positions are recalculated relative to the base item.
 
 ## On-screen drawing
 

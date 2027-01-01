@@ -28,6 +28,7 @@ namespace HousingPos
         public PluginUi Gui { get; private set; }
         public Configuration Config { get; private set; }
         public OpcodeDefinition Opcode { get; private set; }
+        public NativePlacement NativePlacement { get; private set; }
 
 
         [PluginService]
@@ -93,6 +94,8 @@ namespace HousingPos
             // even when services, hooks, or the UI were never initialized.
             try
             {
+                NativePlacement?.Dispose();
+                NativePlacement = null;
                 if (Condition != null)
                     Condition.ConditionChange -= OnConditionChange;
             }
@@ -118,8 +121,6 @@ namespace HousingPos
 
             try
             {
-                if (Config != null)
-                    Config.PlaceAnywhere = false;
                 if (ClientState != null)
                     ClientState.TerritoryChanged -= TerritoryChanged;
                 if (CommandManager != null)
@@ -160,6 +161,18 @@ namespace HousingPos
                 Config.TagsSelectList ??= new List<bool>();
                 Config.UploadItems ??= new List<HousingItem>();
                 Config.CloudMap ??= new List<CloudMap>();
+
+                // Move every existing installation to the shared cloud service and salt.
+                // Reset the legacy persisted tag collection; upload tags are now temporary
+                // selections managed by the upload window.
+                if (Config.Version < 1)
+                {
+                    Config.DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
+                    Config.Md5Salt = "CSKM153q";
+                    Config.Tags = new List<string>();
+                    Config.TagsSelectList = new List<bool>();
+                    Config.Version = 1;
+                }
                 Config.UILanguage = "en";
 
                 // Furniture-key migration is helpful but must not prevent the plugin
@@ -189,6 +202,7 @@ namespace HousingPos
                 _localizer = new Localizer(Config.UILanguage);
 
                 Initialize();
+                NativePlacement = new NativePlacement(this);
 
                 CommandManager.AddHandler("/hous", new CommandInfo(CommandHandler)
                 {
@@ -340,8 +354,7 @@ namespace HousingPos
 
             if (Config.Previewing)  // disable decorate UI
             {
-                LogError(_localizer.Localize("Decorate in preview mode is dangerous!"));
-                LogError(_localizer.Localize("Please exit the house and disable preview!"));
+                LogError("Decorating in preview mode can be dangerous! Moving items will affect your own house layout. Please proceed with caution.");
                 return;
             }
 
@@ -369,8 +382,7 @@ namespace HousingPos
             {
                 if (Config.Previewing)  // disable decorate UI
                 {
-                    LogError(_localizer.Localize("Decorate in preview mode is dangerous!"));
-                    LogError(_localizer.Localize("Please exit the house and disable preview!"));
+                    LogError("Decorating in preview mode can be dangerous! Moving items will affect your own house layout. Please proceed with caution.");
                     this.UIFuncHook.Original(a1, a2, (char)0);
                     return;
                 }

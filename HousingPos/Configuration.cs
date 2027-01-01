@@ -21,7 +21,6 @@ namespace HousingPos
         public float DrawDistance = 0;
         public List<int> HiddenScreenItemHistory = new List<int>();
         public List<int> GroupingList = new List<int>();
-        public bool PlaceAnywhere = false;
         public bool Grouping = false;
         public bool UseFloatingWindow;
         public string UILanguage = "en";
@@ -38,13 +37,13 @@ namespace HousingPos
         public List<HousingItem> UploadItems = new List<HousingItem>();
         public bool Anonymous = true;
         public List<CloudMap> CloudMap = new List<CloudMap>();
-        public string DefaultCloudUri = "https://api.4c43.work/ffxiv";
+        public string DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
         public string Md5Salt = "CSKM153q";
         // public string API_BASE_URL = "https://OHAlmaVE.api.lncldglobal.com/1.1";
         // public string CLASS_NAME = "/classes/housing";
         // public string SessionToken = "";
 
-        public bool BDTH = false;
+        public int NativePlacementIntervalMs = 500;
         public bool SingleExport = false;
         public bool SyncPos = false;
         public int SelectedItemIndex = -1;

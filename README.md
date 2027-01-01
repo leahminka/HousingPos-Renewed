@@ -39,13 +39,15 @@ Version 1.5.9 republishes the corrected Dependencies dropdown as a new version s
 - Export the loaded furniture layout as a MakePlace-compatible `.json` file using **Export → Export as File**. This is a file-format compatibility feature, not a dependency on the defunct MakePlace plugin.
 - Create a native material shopping list with consolidated furniture requirements, recipe expansion, and inventory counts.
 - Send crafting recipes to Artisan through its optional IPC integration.
-- Save and restore furniture positions.
+- Save and restore furniture positions using native placement, without requiring BDTH.
+- Apply an entire saved layout with **Set All**, including one-to-one matching for duplicate furniture, sequential placement, progress, and cancellation.
+- Search the loaded furniture list by name, including grouped child furniture.
 - Organize furniture into groups and maintain child-item positions relative to a group's base item.
 - Draw furniture markers on screen and adjust furniture coordinates.
 - Preview a proposed arrangement locally through the client-side housing-load hook.
 - Browse and import layouts from a compatible HousingPos cloud service.
 - Search cloud layouts by name and tag, including housing district names in the location field.
-- Filter cloud layouts by **Size**: **All**, **Apartment**, **Small**, **Medium**, and **Large**; Unknown layouts remain visible.
+- Filter cloud layouts by **Size**: **All**, **Apartment**, **Private Chambers**, **Small**, **Medium**, and **Large**; unclassified legacy layouts remain visible.
 - Sort cloud layouts by **Oldest**, **Newest**, **A-Z**, or **Z-A**.
 
 ## Basic usage
@@ -74,7 +76,7 @@ HousingPos Renewed is a Dalamud plugin targeting API level 15. It requires a com
 
 - **Original author:** [Bluefissure](https://github.com/Bluefissure/HousingPos)
 - **Maintainer:** [leahminka](https://github.com/leahminka)
-- **Optional placement integration:** [BDTHPlugin](https://github.com/LeonBlade/BDTHPlugin)
+- **Native placement reference:** [ReMakePlace](https://github.com/ReMakePlace/plugin) (adapted with permission from its creator).
 - **Cloud backend project:** [BackendForHousingPos](https://github.com/lclichen/BackendForHousingPos)
 
 HousingPos Renewed is a community-maintained continuation of the original HousingPos project.
