@@ -10,7 +10,7 @@ namespace HousingPos
     [Serializable]
     public class Configuration : IPluginConfiguration
     {
-        public int Version { get; set; } = 1;
+        public int Version { get; set; } = 0;
 
         public HousingPosLanguage HousingPosLanguage = HousingPosLanguage.Client;
         public bool ShowTooltips = true;
