@@ -23,7 +23,14 @@ namespace HousingPos
         private readonly Queue<(HousingItem Item, IntPtr Pointer)> queue = new();
         private CancellationTokenSource cancellation;
         private IntPtr placeAnywhereAddress, wallAnywhereAddress, wallmountAnywhereAddress;
-        private bool restorePlaceAnywhere;
+        private PlacementFlags restorePlaceAnywhere;
+
+        private struct PlacementFlags
+        {
+            public bool Place;
+            public bool Wall;
+            public bool Wallmount;
+        }
         private bool placeAnywhereWasChanged;
         private int total, completed, placed, unmatched, failed;
         private bool disposed;
@@ -202,8 +209,8 @@ namespace HousingPos
                     error = "The selected in-game furniture does not match this layout entry.";
                     return false;
                 }
-                var previousFlag = GetPlaceAnywhere();
-                var restoreFlag = HasPlaceAnywhereFlags;
+                var previousFlags = CapturePlacementFlags();
+                var restoreFlags = HasPlaceAnywhereFlags;
                 try
                 {
                     SetPlaceAnywhere(true);
@@ -211,7 +218,7 @@ namespace HousingPos
                 }
                 finally
                 {
-                    if (restoreFlag) SetPlaceAnywhere(previousFlag);
+                    if (restoreFlags) RestorePlacementFlags(previousFlags);
                 }
                 return true;
             }
@@ -266,7 +273,7 @@ namespace HousingPos
                     error = ProgressText;
                     return false;
                 }
-                restorePlaceAnywhere = GetPlaceAnywhere();
+                restorePlaceAnywhere = CapturePlacementFlags();
                 placeAnywhereWasChanged = HasPlaceAnywhereFlags;
                 SetPlaceAnywhere(true);
                 IsRunning = true;
@@ -279,7 +286,7 @@ namespace HousingPos
                 queue.Clear(); IsRunning = false;
                 if (placeAnywhereWasChanged)
                 {
-                    try { SetPlaceAnywhere(restorePlaceAnywhere); }
+                    try { RestorePlacementFlags(restorePlaceAnywhere); }
                     catch (Exception restoreEx) { HousingPos.PluginLog.Error(restoreEx, "HousingPos Renewed: failed to restore placement flags after Set All startup failure."); }
                     placeAnywhereWasChanged = false;
                 }
@@ -326,9 +333,21 @@ namespace HousingPos
         private bool HasPlaceAnywhereFlags =>
             placeAnywhereAddress != IntPtr.Zero && wallAnywhereAddress != IntPtr.Zero && wallmountAnywhereAddress != IntPtr.Zero;
 
-        private bool GetPlaceAnywhere()
+        private PlacementFlags CapturePlacementFlags()
         {
-            return placeAnywhereAddress != IntPtr.Zero && Marshal.ReadByte(placeAnywhereAddress) != 0;
+            return new PlacementFlags
+            {
+                Place = placeAnywhereAddress != IntPtr.Zero && Marshal.ReadByte(placeAnywhereAddress) != 0,
+                Wall = wallAnywhereAddress != IntPtr.Zero && Marshal.ReadByte(wallAnywhereAddress) != 0,
+                Wallmount = wallmountAnywhereAddress != IntPtr.Zero && Marshal.ReadByte(wallmountAnywhereAddress) != 0
+            };
+        }
+
+        private void RestorePlacementFlags(PlacementFlags flags)
+        {
+            WriteProtectedByte(placeAnywhereAddress, (byte)(flags.Place ? 1 : 0));
+            WriteProtectedByte(wallAnywhereAddress, (byte)(flags.Wall ? 1 : 0));
+            WriteProtectedByte(wallmountAnywhereAddress, (byte)(flags.Wallmount ? 1 : 0));
         }
 
         private static void WriteProtectedByte(IntPtr address, byte value)
