@@ -13,6 +13,7 @@ using System.Numerics;
 using System.Reflection;
 using Lumina.Excel.Sheets;
 using Dalamud.Interface;
+using Dalamud.Interface.Utility;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -45,7 +46,7 @@ namespace HousingPos.Gui
 
         protected override void DrawUi()
         {
-            ImGui.SetNextWindowSize(new Vector2(530, 450), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(530, 450), ImGuiCond.FirstUseEver);
             if (!ImGui.Begin($"{Plugin.Name}", ref WindowVisible, ImGuiWindowFlags.NoScrollWithMouse))
             {
                 ImGui.End();
@@ -68,6 +69,8 @@ namespace HousingPos.Gui
         #region Helper Functions
         public void DrawIcon(ushort icon, Vector2 size)
         {
+            // Game textures use explicit pixel dimensions; match Dalamud's UI scale.
+            size *= ImGuiHelpers.GlobalScale;
             if (icon < 65000)
             {
                 var tex = HousingPos.Tex.GetFromGameIcon(new GameIconLookup(icon));
@@ -90,8 +93,8 @@ namespace HousingPos.Gui
         private void DrawGeneralSettings()
         {
             ImGui.TextUnformatted("HousingPos Renewed");
-            ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - 225);
-            ImGui.SetNextItemWidth(112);
+            ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - (225 * ImGuiHelpers.GlobalScale));
+            ImGui.SetNextItemWidth(112 * ImGuiHelpers.GlobalScale);
             if (ImGui.BeginCombo("##HousingPosDependencies", "Dependencies", ImGuiComboFlags.HeightSmall))
             {
                 if (ImGui.Selectable("Artisan"))
@@ -190,7 +193,7 @@ namespace HousingPos.Gui
             }
             ImGui.Text("X:");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             if (ImGui.InputFloat("##placeX", ref Config.PlaceX, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count) 
@@ -202,10 +205,10 @@ namespace HousingPos.Gui
                 Config.Save();
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             if (ImGui.InputFloat("##placeY", ref Config.PlaceY, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
@@ -217,10 +220,10 @@ namespace HousingPos.Gui
                 Config.Save();
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Z:");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             if (ImGui.InputFloat("##placeZ", ref Config.PlaceZ, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
@@ -232,10 +235,10 @@ namespace HousingPos.Gui
                 Config.Save();
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.Text(_localizer.Localize("Rotate:"));
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100);
+            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             float rotateDegree = Config.PlaceRotate / (float)Math.PI * 180;
             if (ImGui.InputFloat("##placeRotate", ref rotateDegree, 1f, 5f))
             {
@@ -420,7 +423,7 @@ namespace HousingPos.Gui
                     }
                 }
             }
-            ImGui.SameLine(ImGui.GetColumnWidth() - 260);
+            ImGui.SameLine(ImGui.GetColumnWidth() - (260 * ImGuiHelpers.GlobalScale));
             if (ImGui.Button("Create List"))
             {
                 Config.MaterialListItems = JsonConvert.DeserializeObject<List<HousingItem>>(JsonConvert.SerializeObject(Config.HousingItemList)) ?? new List<HousingItem>();
@@ -429,7 +432,7 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
-            ImGui.SameLine(ImGui.GetColumnWidth() - 72); // Keep a visible gap after Artisan Import.
+            ImGui.SameLine(ImGui.GetColumnWidth() - (72 * ImGuiHelpers.GlobalScale)); // Keep a visible gap after Artisan Import.
             if (ImGui.Button(_localizer.Localize(Config.Grouping ? "Grouping" : "Group"))) 
             {
                 if (Config.Grouping)
@@ -1030,7 +1033,7 @@ namespace HousingPos.Gui
             ImGui.InputTextWithHint("##CloudTagSearch", "Search tag", ref ImportTagSearch, 128);
             ImGui.NextColumn();
 
-            var sortButtonWidth = Math.Min(92f, Math.Max(68f, ImGui.GetColumnWidth() - ImGui.GetStyle().ItemSpacing.X));
+            var sortButtonWidth = Math.Min(92f * ImGuiHelpers.GlobalScale, Math.Max(68f * ImGuiHelpers.GlobalScale, ImGui.GetColumnWidth() - ImGui.GetStyle().ItemSpacing.X));
             ImGui.SetNextItemWidth(sortButtonWidth);
             ImGui.PushStyleColor(ImGuiCol.Button, new Vector4(0.07f, 0.07f, 0.07f, 1.0f));
             ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(0.16f, 0.16f, 0.16f, 1.0f));
@@ -1099,7 +1102,7 @@ namespace HousingPos.Gui
         protected override void DrawUploadUi()
         {
             uint buf_size = 255;
-            ImGui.SetNextWindowSize(new Vector2(400, 300), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(400, 300), ImGuiCond.FirstUseEver);
             if (ImGui.Begin($"{Plugin.Name} - Upload", ref WindowCanUpload, ImGuiWindowFlags.NoScrollWithMouse))
             {
 
@@ -1109,7 +1112,7 @@ namespace HousingPos.Gui
                     if (Config.ShowTooltips && ImGui.IsItemHovered())
                         ImGui.SetTooltip(_localizer.Localize("Open server which stores all uploaded data."));
                     ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Server Address:")).X - (16 * ImGui.GetIO().FontGlobalScale));
+                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Server Address:")).X - (16 * ImGuiHelpers.GlobalScale));
                     if (ImGui.InputText("##ServerAddr", ref Config.DefaultCloudUri, 255))
                     {
                         Config.Save();
@@ -1118,7 +1121,7 @@ namespace HousingPos.Gui
                     if (Config.ShowTooltips && ImGui.IsItemHovered())
                         ImGui.SetTooltip(_localizer.Localize("Salt used to encrypt your user id."));
                     ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Md5 Salt:")).X - (16 * ImGui.GetIO().FontGlobalScale));
+                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Md5 Salt:")).X - (16 * ImGuiHelpers.GlobalScale));
                     if (ImGui.InputText("##Md5Salt", ref Config.Md5Salt, 255))
                     {
                         Config.Save();
@@ -1126,7 +1129,7 @@ namespace HousingPos.Gui
                     /*
                     ImGui.TextUnformatted(_localizer.Localize("Serverless Api:"));
                     ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Serverless Api:")).X - (16 * ImGui.GetIO().FontGlobalScale));
+                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Serverless Api:")).X - (16 * ImGuiHelpers.GlobalScale));
                     if (ImGui.InputText("##ServerlessApi", ref Config.API_BASE_URL, 255))
                     {
                         Config.Save();
@@ -1136,7 +1139,7 @@ namespace HousingPos.Gui
 
                     ImGui.Text(_localizer.Localize("Upload Name:"));
                     ImGui.SameLine();
-                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Upload Name:")).X - (16 * ImGui.GetIO().FontGlobalScale));
+                    ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Upload Name:")).X - (16 * ImGuiHelpers.GlobalScale));
                     ImGui.InputText("##UploadName", ref Config.UploadName, (int)buf_size);
                     if (Config.Tags.Count() == 0)
                     {
@@ -1182,7 +1185,7 @@ namespace HousingPos.Gui
                     }
                     ImGui.Text(_localizer.Localize("Add Custom Tags:"));
                     ImGui.SameLine();
-                    ImGui.SetNextItemWidth(50);
+                    ImGui.SetNextItemWidth(50 * ImGuiHelpers.GlobalScale);
                     ImGui.InputText("##CustomTags", ref this.CustomTag, 20);
                     if (!string.IsNullOrEmpty(this.CustomTag))
                     {
@@ -1200,7 +1203,7 @@ namespace HousingPos.Gui
                     {
                         ImGui.Text(_localizer.Localize("Uploader:"));
                         ImGui.SameLine();
-                        ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Uploader:")).X - (16 * ImGui.GetIO().FontGlobalScale));
+                        ImGui.SetNextItemWidth(ImGui.GetWindowWidth() - ImGui.CalcTextSize(_localizer.Localize("Uploader:")).X - (16 * ImGuiHelpers.GlobalScale));
                         ImGui.InputText("##Uploader", ref Config.Uploader, (int)buf_size);
                     }
                     else
@@ -1318,7 +1321,7 @@ namespace HousingPos.Gui
         }
         protected override void DrawImportUi()
         {
-            ImGui.SetNextWindowSize(new Vector2(520, 430), ImGuiCond.FirstUseEver);
+            ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(520, 430), ImGuiCond.FirstUseEver);
             if (ImGui.Begin($"{Plugin.Name} - Import", ref WindowCanImport, ImGuiWindowFlags.NoScrollWithMouse))
             {
                 if (CanImport && ImGui.BeginChild("##ImportCloud"))
