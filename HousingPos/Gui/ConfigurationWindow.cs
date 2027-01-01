@@ -885,7 +885,13 @@ namespace HousingPos.Gui
 
             string error = null;
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TryUpdateLayoutItem(item, Config.HousingItemList, out error))
-                Plugin.LogError(error ?? "Could not update the selected furniture. Enter Rotate Furniture mode.");
+            {
+                // Transform controls run on every slider update. Not being in Rotate Furniture
+                // mode is an expected, temporary state, so do not flood chat while the user
+                // drags a slider. Other placement errors remain visible.
+                if (!string.Equals(error, "Enter Rotate Furniture mode before adjusting furniture.", StringComparison.Ordinal))
+                    Plugin.LogError(error ?? "Could not update the selected furniture. Enter Rotate Furniture mode.");
+            }
             transformSavePending = true;
         }
 
@@ -929,14 +935,14 @@ namespace HousingPos.Gui
             }
 
             ImGui.SameLine(0, 2f * scale);
-            if (ImGui.Button("-##" + id, new Vector2(buttonWidth, 0)))
+            if (ImGui.Button("-##minus" + id, new Vector2(buttonWidth, 0)))
             {
                 value = Math.Max(minimum, Math.Min(maximum, value - step));
                 changed = true;
             }
 
             ImGui.SameLine(0, 2f * scale);
-            if (ImGui.Button("+##" + id, new Vector2(buttonWidth, 0)))
+            if (ImGui.Button("+##plus" + id, new Vector2(buttonWidth, 0)))
             {
                 value = Math.Max(minimum, Math.Min(maximum, value + step));
                 changed = true;
