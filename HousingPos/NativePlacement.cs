@@ -241,6 +241,12 @@ namespace HousingPos
             catch (Exception ex)
             {
                 queue.Clear(); IsRunning = false;
+                if (placeAnywhereWasChanged)
+                {
+                    try { SetPlaceAnywhere(restorePlaceAnywhere); }
+                    catch (Exception restoreEx) { HousingPos.PluginLog.Error(restoreEx, "HousingPos Renewed: failed to restore placement flags after Set All startup failure."); }
+                    placeAnywhereWasChanged = false;
+                }
                 error = "Could not start Set All: " + ex.Message;
                 HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to prepare native Set All.");
                 return false;
@@ -354,6 +360,12 @@ namespace HousingPos
         public void Dispose()
         {
             if (disposed) return;
+            if (placeAnywhereWasChanged)
+            {
+                try { SetPlaceAnywhere(restorePlaceAnywhere); }
+                catch (Exception ex) { HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to restore placement flags during plugin shutdown."); }
+                placeAnywhereWasChanged = false;
+            }
             disposed = true; cancellation?.Cancel(); cancellation?.Dispose(); cancellation = null;
             queue.Clear(); IsRunning = false; DisposeHooks();
         }
