@@ -612,7 +612,11 @@ namespace HousingPos.Gui
 
         private static byte FindClosestHousingStain(JToken properties)
         {
-            var colorToken = properties?["color"];
+            // Older MakePlace saves use an empty properties array; newer saves use an object.
+            if (properties is not JObject propertyObject)
+                return 0;
+
+            var colorToken = propertyObject["color"];
             if (colorToken == null || colorToken.Type != JTokenType.String)
                 return 0;
 
