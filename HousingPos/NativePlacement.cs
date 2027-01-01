@@ -224,15 +224,15 @@ namespace HousingPos
                 total = targets.Count; completed = placed = failed = 0;
                 cancellation?.Cancel(); cancellation?.Dispose();
                 cancellation = new CancellationTokenSource();
-                restorePlaceAnywhere = GetPlaceAnywhere();
-                SetPlaceAnywhere(true);
-                placeAnywhereWasChanged = HasPlaceAnywhereFlags;
                 if (queue.Count == 0)
                 {
                     ProgressText = $"Nothing matched; {unmatched} layout entries were unmatched.";
                     error = ProgressText;
                     return false;
                 }
+                restorePlaceAnywhere = GetPlaceAnywhere();
+                SetPlaceAnywhere(true);
+                placeAnywhereWasChanged = HasPlaceAnywhereFlags;
                 IsRunning = true;
                 ProgressText = $"Starting Set All: 0/{total}; {unmatched} unmatched.";
                 ProcessNext();
