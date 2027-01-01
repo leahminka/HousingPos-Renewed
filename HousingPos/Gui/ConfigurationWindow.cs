@@ -256,13 +256,6 @@ namespace HousingPos.Gui
                 Config.Save();
             }
 
-            // Compact furniture search, centered immediately below the Rotate value.
-            float furnitureSearchWidth = 140f * ImGuiHelpers.GlobalScale;
-            ImGui.SetCursorPosX(ImGui.GetCursorPosX() + Math.Max(0f,
-                (ImGui.GetContentRegionAvail().X - furnitureSearchWidth) / 2f));
-            ImGui.SetNextItemWidth(furnitureSearchWidth);
-            ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
-
             if (ImGui.Button(_localizer.Localize("Cloud Upload")))
             {
                 Config.UploadItems = Config.HousingItemList;
@@ -370,7 +363,7 @@ namespace HousingPos.Gui
                             }
                         });
                 }
-                if (ImGui.MenuItem("Export HousingPos JSON"))
+                if (ImGui.MenuItem("Export as File"))
                 {
                     fileDialogManager.SaveFileDialog(
                         "Export complete HousingPos layout",
@@ -395,8 +388,12 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             if (ImGui.Button(_localizer.Localize("Import")))
+                ImGui.OpenPopup("##HousingPosImportOptions");
+            if (ImGui.BeginPopup("##HousingPosImportOptions"))
             {
-                var clipboardText = ImGui.GetClipboardText();
+                if (ImGui.MenuItem("Import"))
+                {
+                    var clipboardText = ImGui.GetClipboardText();
                 if (string.IsNullOrWhiteSpace(clipboardText))
                 {
                     Plugin.Log("Clipboard is empty. Nothing was imported; your current furniture list was left unchanged.");
@@ -449,19 +446,20 @@ namespace HousingPos.Gui
                     {
                         Plugin.LogError($"Error while importing items: {e.Message}. Your current layout was left unchanged.");
                     }
+                    }
                 }
-            }
-            ImGui.SameLine();
-            if (ImGui.Button("Import from File"))
-            {
-                fileDialogManager.OpenFileDialog(
-                    "Import complete HousingPos layout",
-                    ".json",
-                    (ok, filePath) =>
-                    {
-                        if (ok && !string.IsNullOrWhiteSpace(filePath))
-                            ImportHousingPosLayoutFromFile(filePath);
-                    });
+                if (ImGui.MenuItem("Import from File"))
+                {
+                    fileDialogManager.OpenFileDialog(
+                        "Import complete HousingPos layout",
+                        ".json",
+                        (ok, filePath) =>
+                        {
+                            if (ok && !string.IsNullOrWhiteSpace(filePath))
+                                ImportHousingPosLayoutFromFile(filePath);
+                        });
+                }
+                ImGui.EndPopup();
             }
             ImGui.SameLine(ImGui.GetColumnWidth() - (260 * ImGuiHelpers.GlobalScale));
             if (ImGui.Button("Create List"))
@@ -751,6 +749,9 @@ namespace HousingPos.Gui
                     Config.NativePlacementIntervalMs = Math.Max(100, Math.Min(3000, interval));
                     Config.Save();
                 }
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(140f * ImGuiHelpers.GlobalScale);
+                ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
                 if (!string.IsNullOrEmpty(Plugin.NativePlacement.ProgressText))
                 {
                     ImGui.SameLine();
