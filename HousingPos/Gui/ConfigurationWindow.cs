@@ -43,7 +43,6 @@ namespace HousingPos.Gui
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
         private readonly FileDialogManager fileDialogManager = new();
         private string materialListStatus = string.Empty;
-        private bool numericEditPending = false;
         private string numericEditControlId = null;
         private bool focusNumericEditControl = false;
 
@@ -841,8 +840,8 @@ namespace HousingPos.Gui
 
         private bool DrawTransformInput(string id, ref float value, float step, float fastStep, float minimum = float.MinValue, float maximum = float.MaxValue)
         {
-            // DragFloat provides the intended single-click horizontal drag behavior.
-            // A deliberate double-click switches the same control into text-entry mode.
+            // Apply DragFloat changes while the user is dragging so the selected
+            // furniture visibly follows the control. Double-click enables text entry.
             if (string.Equals(numericEditControlId, id, StringComparison.Ordinal))
             {
                 if (focusNumericEditControl)
@@ -851,41 +850,24 @@ namespace HousingPos.Gui
                     focusNumericEditControl = false;
                 }
 
-                if (ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll))
-                    numericEditPending = true;
-
+                bool changed = ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
                 value = Math.Max(minimum, Math.Min(maximum, value));
                 if (ImGui.IsItemDeactivated())
-                {
-                    bool edited = numericEditPending;
-                    numericEditPending = false;
                     numericEditControlId = null;
-                    return edited;
-                }
-                return false;
+
+                return changed;
             }
 
-            if (ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f"))
-                numericEditPending = true;
-
+            bool dragChanged = ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
             value = Math.Max(minimum, Math.Min(maximum, value));
 
             if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
             {
                 numericEditControlId = id;
                 focusNumericEditControl = true;
-                numericEditPending = false;
             }
 
-            // Commit once the control is deactivated, after a drag or text edit.
-            if (ImGui.IsItemDeactivated())
-            {
-                bool edited = numericEditPending;
-                numericEditPending = false;
-                return edited;
-            }
-
-            return false;
+            return dragChanged;
         }
 
         private void DrawRow(int i, HousingItem housingItem, int childIndex = -1)
