@@ -938,15 +938,15 @@ namespace HousingPos.Gui
             }
 
             // Match complete housing-type words, not arbitrary substrings.
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\b(Private\s+Chambers?|Private\s+Room|FC\s+Room|Free\s+Company\s+Room)\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\b(Private\s+Chambers?|Private\s+Room|FC\s+Room|Free\s+Company\s+Room)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Private Chambers";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bApartment\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bApartment\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Apartment";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bCottage\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bCottage\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Small";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bMansion\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bMansion\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Large";
-            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bHouse\\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
+            if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bHouse\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Medium";
 
             return null;
