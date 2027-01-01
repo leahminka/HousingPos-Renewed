@@ -43,6 +43,8 @@ namespace HousingPos.Gui
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
         private readonly FileDialogManager fileDialogManager = new();
         private string materialListStatus = string.Empty;
+        private string numericEditControlId = null;
+        private bool focusNumericEditControl = false;
 
         public ConfigurationWindow(HousingPos plugin) : base(plugin)
         {
@@ -187,12 +189,14 @@ namespace HousingPos.Gui
                 if (Config.ShowTooltips && ImGui.IsItemHovered())
                     ImGui.SetTooltip(_localizer.Localize("Undo the on-screen setting."));
                 ImGui.TextUnformatted(_localizer.Localize("Drawing Distance:"));
-                if (Config.ShowTooltips && ImGui.IsItemHovered())
-                    ImGui.SetTooltip(_localizer.Localize("Only draw items within this distance to your character. (0 for unlimited)"));
-                if (ImGui.DragFloat("##DrawDistance", ref Config.DrawDistance, 0.1f, 0, 52)) { 
-                    Config.DrawDistance = Math.Max(0, Config.DrawDistance);
+                ImGui.SetNextItemWidth(140f * ImGuiHelpers.GlobalScale);
+                if (ImGui.DragFloat("##DrawDistance", ref Config.DrawDistance, 0.1f, 0f, 52f))
+                {
+                    Config.DrawDistance = Math.Max(0f, Math.Min(52f, Config.DrawDistance));
                     Config.Save();
                 }
+                if (Config.ShowTooltips && ImGui.IsItemHovered())
+                    ImGui.SetTooltip("May reduce FPS");
             }
             ImGui.Text("X:");
             ImGui.SameLine();
@@ -834,21 +838,37 @@ namespace HousingPos.Gui
 
         private bool DrawTransformInput(string id, ref float value, float step, float fastStep, float minimum = float.MinValue, float maximum = float.MaxValue)
         {
-            bool changed = ImGui.InputFloat(id, ref value, step, fastStep);
-            // Keep the compact numeric field, but allow a horizontal mouse drag on it
-            // to adjust the value without drawing a conventional slider track.
-            if (ImGui.IsItemHovered() && ImGui.IsMouseDragging(ImGuiMouseButton.Left, 1.0f))
+            // DragFloat provides the intended single-click horizontal drag behavior.
+            // A deliberate double-click switches the same control into text-entry mode.
+            if (string.Equals(numericEditControlId, id, StringComparison.Ordinal))
             {
-                var delta = ImGui.GetIO().MouseDelta.X;
-                if (Math.Abs(delta) > 0.001f)
+                if (focusNumericEditControl)
                 {
-                    value += delta * step;
-                    changed = true;
+                    ImGui.SetKeyboardFocusHere();
+                    focusNumericEditControl = false;
                 }
-            }
-            if (changed)
+
+                ImGui.InputFloat(id, ref value, step, fastStep, "%.3f", ImGuiInputTextFlags.AutoSelectAll);
                 value = Math.Max(minimum, Math.Min(maximum, value));
-            return changed;
+                if (ImGui.IsItemDeactivatedAfterEdit())
+                {
+                    numericEditControlId = null;
+                    return true;
+                }
+                return false;
+            }
+
+            ImGui.DragFloat(id, ref value, step, minimum, maximum, "%.3f");
+            value = Math.Max(minimum, Math.Min(maximum, value));
+
+            if (ImGui.IsItemHovered() && ImGui.IsMouseDoubleClicked(ImGuiMouseButton.Left))
+            {
+                numericEditControlId = id;
+                focusNumericEditControl = true;
+            }
+
+            // Apply the native transform only once, after the drag is released.
+            return ImGui.IsItemDeactivatedAfterEdit();
         }
 
         private void DrawRow(int i, HousingItem housingItem, int childIndex = -1)
@@ -1089,7 +1109,7 @@ namespace HousingPos.Gui
                 var housingItem = Config.HousingItemList[i];
                 var itemPos = new Vector3(housingItem.X, housingItem.Y, housingItem.Z);
                 if (Config.HiddenScreenItemHistory.IndexOf(i) >= 0) continue;
-                if (Config.DrawDistance > 0 && (playerPos - itemPos).Length() > Config.DrawDistance)
+                if ((playerPos - itemPos).Length() > Config.DrawDistance)
                     continue;
                 var displayName = housingItem.Name;
                 if (HousingPos.GameGui.WorldToScreen(itemPos, out var screenCoords))
@@ -1118,6 +1138,10 @@ namespace HousingPos.Gui
                         if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
                         {
                             Config.SelectedItemIndex = i;
+                            Config.PlaceX = housingItem.X;
+                            Config.PlaceY = housingItem.Y;
+                            Config.PlaceZ = housingItem.Z;
+                            Config.PlaceRotate = housingItem.Rotate;
                             string setError = null;
                             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItem(housingItem, out setError))
                                 Plugin.LogError(setError ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");

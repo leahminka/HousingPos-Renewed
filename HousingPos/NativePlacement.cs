@@ -32,6 +32,8 @@ namespace HousingPos
             public bool Wallmount;
         }
         private bool placeAnywhereWasChanged;
+        private IntPtr selectedTransformItemPointer = IntPtr.Zero;
+        private uint selectedTransformFurnitureKey = 0;
         private int total, completed, placed, unmatched, failed;
         private bool disposed;
 
@@ -218,6 +220,10 @@ namespace HousingPos
                     return false;
                 }
 
+                // A new individual Set attempt replaces the previously tracked object.
+                selectedTransformItemPointer = IntPtr.Zero;
+                selectedTransformFurnitureKey = 0;
+
                 var candidates = GetObjects(manager).Where(x => x.FurnitureKey == item.FurnitureKey).ToList();
                 if (candidates.Count == 0)
                 {
@@ -259,6 +265,8 @@ namespace HousingPos
                 {
                     SetPlaceAnywhere(true);
                     PlaceObject(structure, match.ItemPointer, item, true);
+                    selectedTransformItemPointer = match.ItemPointer;
+                    selectedTransformFurnitureKey = item.FurnitureKey;
                 }
                 finally
                 {
@@ -343,7 +351,64 @@ namespace HousingPos
             return false;
         }
 
-        public bool TryUpdateLayoutItem(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
+        public bool TryUpdateLayoutItem(HousingItem item, out string error)
+        {
+            error = null;
+            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
+            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+            if (item == null || item.FurnitureKey == 0) { error = "This layout entry has no valid furniture identity."; return false; }
+
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null)
+                {
+                    error = "Enter Rotate Furniture mode before adjusting furniture.";
+                    return false;
+                }
+
+                // Keep the physical object selected by the last successful individual Set.
+                // Re-matching after every value change can select a different identical item
+                // as its target position moves, and repeated selection/placement causes stutter.
+                if (selectedTransformItemPointer == IntPtr.Zero || selectedTransformFurnitureKey != item.FurnitureKey)
+                {
+                    error = "Select the furniture with Set before adjusting its transform.";
+                    return false;
+                }
+
+                var liveMatches = GetObjects(manager)
+                    .Where(x => x.ItemPointer == selectedTransformItemPointer && x.FurnitureKey == item.FurnitureKey)
+                    .ToList();
+                if (liveMatches.Count != 1)
+                {
+                    selectedTransformItemPointer = IntPtr.Zero;
+                    selectedTransformFurnitureKey = 0;
+                    error = "The selected furniture is no longer available. Use Set to select it again.";
+                    return false;
+                }
+
+                var previousFlags = CapturePlacementFlags();
+                var restoreFlags = HasPlaceAnywhereFlags;
+                try
+                {
+                    SetPlaceAnywhere(true);
+                    PlaceObject(structure, selectedTransformItemPointer, item, true);
+                }
+                finally
+                {
+                    if (restoreFlags) RestorePlacementFlags(previousFlags);
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "Native transform update failed: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native transform update failed.");
+                return false;
+            }
+        }
 
         public bool StartSetAll(IList<HousingItem> layout, out string error)
         {
