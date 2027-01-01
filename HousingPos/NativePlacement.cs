@@ -7,6 +7,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
 using HousingPos.Objects;
+using Lumina.Excel.Sheets;
 
 namespace HousingPos
 {
@@ -62,6 +63,7 @@ namespace HousingPos
             [FieldOffset(0x0B4)] public float Y;
             [FieldOffset(0x0B8)] public float Z;
             [FieldOffset(0x108)] public HousingItemStruct* Item;
+            [FieldOffset(0x1B0)] public byte Stain;
         }
 
         public NativePlacement(HousingPos plugin)
@@ -115,6 +117,7 @@ namespace HousingPos
             public IntPtr Pointer;
             public IntPtr ItemPointer;
             public uint FurnitureKey;
+            public byte Stain;
             public float X, Y, Z;
         }
 
@@ -133,10 +136,34 @@ namespace HousingPos
                         Pointer = (IntPtr)obj,
                         ItemPointer = (IntPtr)obj->Item,
                         FurnitureKey = obj->FurnitureKey,
+                        Stain = obj->Stain,
                         X = obj->X, Y = obj->Y, Z = obj->Z
                     });
             }
             return result;
+        }
+
+        private static float DistanceSquared(PlacedObjectRef obj, HousingItem target)
+        {
+            var dx = obj.X - target.X;
+            var dy = obj.Y - target.Y;
+            var dz = obj.Z - target.Z;
+            return dx * dx + dy * dy + dz * dz;
+        }
+
+        private static bool IsTableOrWallMounted(HousingItem item)
+        {
+            try
+            {
+                var sheet = HousingPos.Data.GetExcelSheet<Item>();
+                if (sheet == null) return false;
+                var row = sheet.GetRow(item.ItemKey);
+                return row.RowId != 0 && (row.ItemUICategory.Value.RowId == 78 || row.ItemUICategory.Value.RowId == 79);
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         private IEnumerable<HousingItem> Flatten(IEnumerable<HousingItem> items)
@@ -211,19 +238,21 @@ namespace HousingPos
                     error = "Enter Rotate Furniture mode before using Set All.";
                     return false;
                 }
-                var targets = Flatten(layout).ToList();
+                // ReMakePlace places table-top and wall-mounted furniture after ordinary items.
+                var targets = Flatten(layout).OrderBy(IsTableOrWallMounted).ToList();
                 var available = GetObjects(manager).ToList();
                 queue.Clear();
                 unmatched = 0;
                 foreach (var target in targets)
                 {
                     if (target.FurnitureKey == 0) { unmatched++; continue; }
-                    var match = available.Where(x => x.FurnitureKey == target.FurnitureKey)
-                        .OrderBy(x =>
-                        {
-                            var dx = x.X - target.X; var dy = x.Y - target.Y; var dz = x.Z - target.Z;
-                            return dx * dx + dy * dy + dz * dz;
-                        }).FirstOrDefault();
+                    var candidates = available.Where(x => x.FurnitureKey == target.FurnitureKey).ToList();
+                    // Prefer the exact dye match, as ReMakePlace does, then fall back
+                    // to identity-only matching when the dye differs.
+                    var match = candidates.Where(x => x.Stain == target.Stain)
+                        .OrderBy(x => DistanceSquared(x, target)).FirstOrDefault();
+                    if (match.Pointer == IntPtr.Zero)
+                        match = candidates.OrderBy(x => DistanceSquared(x, target)).FirstOrDefault();
                     if (match.Pointer == IntPtr.Zero) { unmatched++; continue; }
                     queue.Enqueue((target, match.ItemPointer));
                     available.RemoveAll(x => x.Pointer == match.Pointer);
