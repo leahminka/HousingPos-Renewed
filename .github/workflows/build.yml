@@ -21,6 +21,14 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+      - name: Read project version
+        id: version
+        shell: pwsh
+        run: |
+          [xml]$project = Get-Content "HousingPos/HousingPos.csproj"
+          $version = $project.Project.PropertyGroup.Version
+          if (-not $version) { throw "Could not read project version from HousingPos.csproj." }
+          "version=$version" >> $env:GITHUB_OUTPUT
       - name: Set up .NET 10
         uses: actions/setup-dotnet@v4
         with:
@@ -73,11 +81,11 @@ jobs:
           if-no-files-found: error
           retention-days: 7
       - name: Publish GitHub release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
           target_commitish: ${{ github.sha }}
-          name: HousingPos Renewed ${{ github.ref_name }}
+          name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.version) }}
           files: latest.zip
           generate_release_notes: true
