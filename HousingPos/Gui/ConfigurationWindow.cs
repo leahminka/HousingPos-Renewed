@@ -206,7 +206,7 @@ namespace HousingPos.Gui
             }
             SyncInGameSelectedFurniture();
             ImGui.TextDisabled("↔");
-            ImGui.SameLine();
+            ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("X:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -224,7 +224,7 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
             ImGui.TextDisabled("↕");
-            ImGui.SameLine();
+            ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
@@ -241,8 +241,8 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            ImGui.TextDisabled("⊙");
-            ImGui.SameLine();
+            ImGui.TextDisabled("↗");
+            ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Z:");
             ImGui.SameLine();
             ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
