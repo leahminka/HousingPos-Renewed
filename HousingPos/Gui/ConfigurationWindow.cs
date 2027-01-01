@@ -807,7 +807,7 @@ namespace HousingPos.Gui
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
             string error = null;
-            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetSelected(housingItem, out error))
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItem(housingItem, out error))
                 Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
             if (housingItem.children != null && housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
@@ -976,7 +976,7 @@ namespace HousingPos.Gui
             ImGui.Text(_localizer.Localize("Color")); ImGui.NextColumn();
             ImGui.Text(_localizer.Localize("Set"));
             if (Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip("Select the matching furniture in Rotate Furniture mode, then click Set to apply this layout entry's position and rotation.");
+                ImGui.SetTooltip("Click Set to find the matching furniture in the current house and apply this layout entry's position and rotation. Enter Rotate Furniture mode first.");
             ImGui.NextColumn();
             if (Config.Grouping)
             {
