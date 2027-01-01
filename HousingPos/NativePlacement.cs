@@ -211,7 +211,31 @@ namespace HousingPos
                     return false;
                 }
 
-                var selected = module->Outdoor != null ? manager->OutdoorActive : manager->IndoorActive;
+                // Determine the active selection from the manager that is actually
+                // current. Checking whether module->Outdoor merely exists is incorrect:
+                // the outdoor manager can remain allocated while the player is indoors.
+                // In that case the old test always read OutdoorActive and missed a valid
+                // IndoorActive selection (and vice versa).
+                HousingGameObject* selected = null;
+                if (module->Current == module->Outdoor)
+                    selected = manager->OutdoorActive;
+                else if (module->Current == module->Indoor)
+                    selected = manager->IndoorActive;
+
+                // Fall back to the other active slot if the current-manager mapping is
+                // unavailable or stale, but only accept a slot with a valid native item.
+                if (selected == null || selected->Item == null)
+                {
+                    var outdoorSelected = manager->OutdoorActive;
+                    var indoorSelected = manager->IndoorActive;
+                    if (outdoorSelected != null && outdoorSelected->Item != null)
+                        selected = outdoorSelected;
+                    else if (indoorSelected != null && indoorSelected->Item != null)
+                        selected = indoorSelected;
+                    else
+                        selected = null;
+                }
+
                 if (selected == null || selected->Item == null)
                 {
                     error = "No furniture is selected. Select the target furniture in-game first.";
