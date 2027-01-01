@@ -33,12 +33,15 @@ namespace HousingPos.Gui
         private readonly List<string> SelectedUploadTags = new();
         private readonly List<string> CustomUploadTags = new();
         private const string HouseTypeTagPrefix = "__housingpos_housetype=";
+        private const string InteriorStyleTagPrefix = "__housingpos_interiorstyle=";
+        private static readonly string[] InteriorStyles = { "Riviera", "Glade", "Oasis", "Far Eastern", "Highland", "Minimalist", "Dark Minimalist" };
         private static readonly string[] UploadTagOptions = { "Whole House", "Far Eastern", "Modern", "Plants", "Loft", "Cartoon Style" };
         private static readonly string[] UploadHouseTypes = { "Apartment", "Private Chambers", "Small", "Medium", "Large" };
         private string ImportNameSearch = string.Empty;
         private string FurnitureSearch = string.Empty;
         private string ImportTagSearch = string.Empty;
         private string ImportCategory = string.Empty;
+        private string ImportInteriorStyle = string.Empty;
         private int ImportSortMode = 0;
         private readonly Dictionary<uint, uint> iconToFurniture = new() { };
         private readonly FileDialogManager fileDialogManager = new();
@@ -383,6 +386,26 @@ namespace HousingPos.Gui
                         Plugin.LogError($"Error while exporting items: {e.Message}");
                     }
                 }
+                if (ImGui.MenuItem("Export with metadata"))
+                {
+                    try
+                    {
+                        string str = JsonConvert.SerializeObject(new
+                        {
+                            format = "HousingPosLayout",
+                            version = 1,
+                            houseSize = Config.MakePlaceHouseSize,
+                            interiorStyle = Config.MakePlaceInteriorStyle,
+                            items = Config.HousingItemList
+                        }, Formatting.Indented);
+                        Win32Clipboard.CopyTextToClipboard(str);
+                        Plugin.Log($"Exported HousingPos layout with metadata ({Config.HousingItemList.Count} top-level items) to your clipboard.");
+                    }
+                    catch (Exception e)
+                    {
+                        Plugin.LogError($"Error while exporting layout with metadata: {e.Message}", e.ToString());
+                    }
+                }
                 if (ImGui.MenuItem("Export as File"))
                 {
                     fileDialogManager.SaveFileDialog(
@@ -401,6 +424,35 @@ namespace HousingPos.Gui
                             catch (Exception e)
                             {
                                 Plugin.LogError($"Error exporting HousingPos layout: {e.Message}", e.ToString());
+                            }
+                        });
+                }
+                if (ImGui.MenuItem("Export with metadata as File"))
+                {
+                    fileDialogManager.SaveFileDialog(
+                        "Export HousingPos layout with metadata",
+                        ".json",
+                        "HousingPos-Layout-Metadata",
+                        "json",
+                        (ok, filePath) =>
+                        {
+                            if (!ok || string.IsNullOrWhiteSpace(filePath)) return;
+                            try
+                            {
+                                var payload = new
+                                {
+                                    format = "HousingPosLayout",
+                                    version = 1,
+                                    houseSize = Config.MakePlaceHouseSize,
+                                    interiorStyle = Config.MakePlaceInteriorStyle,
+                                    items = Config.HousingItemList
+                                };
+                                File.WriteAllText(filePath, JsonConvert.SerializeObject(payload, Formatting.Indented));
+                                Plugin.Log($"Exported HousingPos layout with metadata ({Config.HousingItemList.Count} top-level items) to: {filePath}");
+                            }
+                            catch (Exception e)
+                            {
+                                Plugin.LogError($"Error exporting HousingPos layout with metadata: {e.Message}", e.ToString());
                             }
                         });
                 }
@@ -791,6 +843,8 @@ namespace HousingPos.Gui
                 string json = File.ReadAllText(filePath);
                 var payload = JToken.Parse(json);
                 List<HousingItem> importedItems;
+                string importedHouseSize = null;
+                string importedInteriorStyle = null;
 
                 if (payload is JArray housingPosArray)
                 {
@@ -798,6 +852,20 @@ namespace HousingPos.Gui
                     if (importedItems == null || importedItems.Count == 0 ||
                         importedItems.Any(item => !IsValidImportedHousingItem(item)))
                         throw new JsonSerializationException("The HousingPos JSON contains an empty layout or invalid furniture data.");
+                }
+                else if (payload is JObject housingPosEnvelope && housingPosEnvelope["items"] is JArray envelopeItems)
+                {
+                    importedItems = envelopeItems.ToObject<List<HousingItem>>();
+                    if (importedItems == null || importedItems.Count == 0 ||
+                        importedItems.Any(item => !IsValidImportedHousingItem(item)))
+                        throw new JsonSerializationException("The HousingPos metadata export contains an empty layout or invalid furniture data.");
+
+                    importedHouseSize = housingPosEnvelope["houseSize"]?.Value<string>();
+                    importedInteriorStyle = housingPosEnvelope["interiorStyle"]?.Value<string>();
+                    if (!string.IsNullOrWhiteSpace(importedHouseSize) && !UploadHouseTypes.Contains(importedHouseSize, StringComparer.OrdinalIgnoreCase))
+                        importedHouseSize = null;
+                    if (!string.IsNullOrWhiteSpace(importedInteriorStyle) && !InteriorStyles.Contains(importedInteriorStyle, StringComparer.OrdinalIgnoreCase))
+                        importedInteriorStyle = null;
                 }
                 else if (payload is JObject makePlaceLayout &&
                          (makePlaceLayout["interiorFurniture"] is JArray ||
@@ -815,6 +883,8 @@ namespace HousingPos.Gui
                 // Do not replace the active layout until the complete file has parsed,
                 // every furniture entry has been resolved, and all transforms validated.
                 Config.HousingItemList = importedItems;
+                if (importedHouseSize != null) Config.MakePlaceHouseSize = importedHouseSize;
+                if (importedInteriorStyle != null) Config.MakePlaceInteriorStyle = importedInteriorStyle;
                 Config.ResetRecord();
                 Config.Save();
                 Plugin.Log($"Imported complete layout with {importedItems.Count} top-level furniture items from: {filePath}");
@@ -832,6 +902,7 @@ namespace HousingPos.Gui
             CustomTag = string.Empty;
             Config.UploadName = string.Empty;
             Config.MakePlaceHouseSize = string.Empty;
+            Config.MakePlaceInteriorStyle = string.Empty;
             CanUpload = true;
         }
 
@@ -1386,6 +1457,18 @@ namespace HousingPos.Gui
             return null;
         }
 
+        private static string? GetCloudInteriorStyle(CloudMap map)
+        {
+            var metadata = (map?.Tags ?? string.Empty)
+                .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(tag => tag.Trim())
+                .FirstOrDefault(tag => tag.StartsWith(InteriorStyleTagPrefix, StringComparison.OrdinalIgnoreCase));
+
+            if (string.IsNullOrEmpty(metadata)) return null;
+            var value = metadata.Substring(InteriorStyleTagPrefix.Length).Trim();
+            return InteriorStyles.FirstOrDefault(style => string.Equals(style, value, StringComparison.OrdinalIgnoreCase));
+        }
+
         private static string? GetCloudCategory(CloudMap map)
         {
             var metadata = (map?.Tags ?? string.Empty)
@@ -1412,6 +1495,7 @@ namespace HousingPos.Gui
             string category = GetCloudCategory(cloudMap);
             string displayLocation = category == null ? locationText :
                 (string.Equals(category, locationText, StringComparison.OrdinalIgnoreCase) ? category : $"{category} — {locationText}");
+            string interiorStyle = GetCloudInteriorStyle(cloudMap);
             bool isUnknown = category == null;
 
             ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
@@ -1421,12 +1505,15 @@ namespace HousingPos.Gui
                 ImGui.TextColored(new Vector4(1.0f, 0.30f, 0.30f, 1.0f), displayLocation);
             else
                 ImGui.TextUnformatted(displayLocation);
+            if (interiorStyle != null)
+                ImGui.TextDisabled($"Interior: {interiorStyle}");
             ImGui.NextColumn();
             ImGui.Text(string.Join(", ", GetCloudTags(cloudMap))); ImGui.NextColumn();
             if (ImGui.Button(_localizer.Localize("Import") + "##" + uniqueId))
             {
                 Config.LocationId = cloudMap.LocationId;
                 Config.MakePlaceHouseSize = GetCloudCategory(cloudMap) ?? string.Empty;
+                Config.MakePlaceInteriorStyle = GetCloudInteriorStyle(cloudMap) ?? string.Empty;
                 Config.Save();
                 HousingPos.PluginLog.Info("CloudMap Hash: {0}", cloudMap.Hash);
                 if (cloudMap.Hash != "")
@@ -1457,7 +1544,9 @@ namespace HousingPos.Gui
             return (map?.Tags ?? string.Empty)
                 .Split(new[] { ',', ';' }, StringSplitOptions.RemoveEmptyEntries)
                 .Select(tag => tag.Trim())
-                .Where(tag => tag.Length > 0 && !tag.StartsWith(HouseTypeTagPrefix, StringComparison.OrdinalIgnoreCase))
+                .Where(tag => tag.Length > 0 &&
+                    !tag.StartsWith(HouseTypeTagPrefix, StringComparison.OrdinalIgnoreCase) &&
+                    !tag.StartsWith(InteriorStyleTagPrefix, StringComparison.OrdinalIgnoreCase))
                 .Distinct(StringComparer.OrdinalIgnoreCase);
         }
 
@@ -1468,8 +1557,9 @@ namespace HousingPos.Gui
             var tags = string.Join(", ", GetCloudTags(map));
             var location = GetCloudLocationText(map);
             var category = GetCloudCategory(map) ?? string.Empty;
+            var interiorStyle = GetCloudInteriorStyle(map) ?? string.Empty;
             var district = location;
-            var fields = new[] { tags, category, location, district };
+            var fields = new[] { tags, category, interiorStyle, location, district };
             var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             return terms.All(term => fields.Any(field =>
                 field.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
@@ -1530,6 +1620,21 @@ namespace HousingPos.Gui
             }
             ImGui.Columns(1);
 
+            // Interior design is an independent filter row; it never changes house-size classification.
+            ImGui.SetNextItemWidth(190 * ImGuiHelpers.GlobalScale);
+            string interiorStyleLabel = string.IsNullOrEmpty(ImportInteriorStyle) ? "Interior: All" : ImportInteriorStyle;
+            if (ImGui.BeginCombo("##CloudInteriorStyle", interiorStyleLabel))
+            {
+                if (ImGui.Selectable("All", string.IsNullOrEmpty(ImportInteriorStyle)))
+                    ImportInteriorStyle = string.Empty;
+                foreach (var style in InteriorStyles)
+                {
+                    if (ImGui.Selectable(style, string.Equals(ImportInteriorStyle, style, StringComparison.OrdinalIgnoreCase)))
+                        ImportInteriorStyle = style;
+                }
+                ImGui.EndCombo();
+            }
+
             var filtered = maps.Where(entry =>
             {
                 var map = entry.Map;
@@ -1542,8 +1647,11 @@ namespace HousingPos.Gui
                     category == null ||
                     string.Equals(category, ImportCategory, StringComparison.OrdinalIgnoreCase);
 
+                var interiorStyle = GetCloudInteriorStyle(map);
+                var interiorStyleMatches = string.IsNullOrEmpty(ImportInteriorStyle) ||
+                    string.Equals(interiorStyle, ImportInteriorStyle, StringComparison.OrdinalIgnoreCase);
                 var tagMatches = MatchesCloudSearch(map, ImportTagSearch);
-                return nameMatches && categoryMatches && tagMatches;
+                return nameMatches && categoryMatches && interiorStyleMatches && tagMatches;
             }).ToList();
 
             // Oldest is the original service order; Newest is its exact reverse.
@@ -1616,6 +1724,25 @@ namespace HousingPos.Gui
                         ImGui.EndCombo();
                     }
                     ImGui.TextDisabled("Required — choose Apartment, Private Chambers, Small, Medium, or Large.");
+
+                    ImGui.Spacing();
+                    ImGui.TextUnformatted("Interior style (optional)");
+                    string interiorStyleLabel = string.IsNullOrWhiteSpace(Config.MakePlaceInteriorStyle)
+                        ? "Select an interior style..."
+                        : Config.MakePlaceInteriorStyle;
+                    ImGui.SetNextItemWidth(-1);
+                    if (ImGui.BeginCombo("##UploadInteriorStyle", interiorStyleLabel))
+                    {
+                        if (ImGui.Selectable("Not specified", string.IsNullOrEmpty(Config.MakePlaceInteriorStyle)))
+                            Config.MakePlaceInteriorStyle = string.Empty;
+                        foreach (var style in InteriorStyles)
+                        {
+                            if (ImGui.Selectable(style, string.Equals(Config.MakePlaceInteriorStyle, style, StringComparison.OrdinalIgnoreCase)))
+                                Config.MakePlaceInteriorStyle = style;
+                        }
+                        ImGui.EndCombo();
+                    }
+                    ImGui.TextDisabled("Select the interior design used by this layout. Leave blank if unknown.");
 
                     ImGui.Spacing();
                     ImGui.TextUnformatted("Tags (optional)");
@@ -1695,6 +1822,8 @@ namespace HousingPos.Gui
                         // existing API/database schema and the territory LocationId while
                         // allowing old servers and old layouts to remain readable.
                         allTags.Add(HouseTypeTagPrefix + Config.MakePlaceHouseSize);
+                        if (InteriorStyles.Contains(Config.MakePlaceInteriorStyle, StringComparer.OrdinalIgnoreCase))
+                            allTags.Add(InteriorStyleTagPrefix + Config.MakePlaceInteriorStyle);
                         string tags = string.Join(",", allTags.Distinct(StringComparer.OrdinalIgnoreCase));
                         var contentId = HousingPos.PlayerState.ContentId.ToString();
                         var uploadTask = HttpPost.Post(Config.DefaultCloudUri, Config.LocationId,
@@ -1720,6 +1849,7 @@ namespace HousingPos.Gui
                                 CustomUploadTags.Clear();
                                 CustomTag = string.Empty;
                                 Config.MakePlaceHouseSize = string.Empty;
+                                Config.MakePlaceInteriorStyle = string.Empty;
                                 Config.Save();
                             }
                             else
@@ -1777,6 +1907,7 @@ namespace HousingPos.Gui
                         ImportNameSearch = string.Empty;
                         ImportTagSearch = string.Empty;
                         ImportCategory = string.Empty;
+                        ImportInteriorStyle = string.Empty;
                         ImportSortMode = 0;
                     }
                     ImGui.SameLine();
