@@ -920,11 +920,10 @@ namespace HousingPos.Gui
 
             // Match complete housing-type words, not arbitrary substrings.
             // In particular, "Private Chambers" must not match "Private House".
-            // Free Company private chambers are small housing rooms, not
-            // unknown locations. Match these explicit names before generic
-            // house terminology so they cannot fall through classification.
+            // Keep private chambers as their own category before generic
+            // house terminology so they remain independently sortable.
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\b(Private\s+Chambers?|Private\s+Room|FC\s+Room|Free\s+Company\s+Room)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
-                return "Small";
+                return "Private Chambers";
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bApartment\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
                 return "Apartment";
             if (System.Text.RegularExpressions.Regex.IsMatch(location, @"\bCottage\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant))
@@ -1004,7 +1003,7 @@ namespace HousingPos.Gui
                 field.IndexOf(term, StringComparison.OrdinalIgnoreCase) >= 0));
         }
 
-        private static readonly string[] CloudCategories = { "Apartment", "Small", "Medium", "Large" };
+        private static readonly string[] CloudCategories = { "Apartment", "Private Chambers", "Small", "Medium", "Large" };
         private static readonly string[] CloudSortLabels = { "Oldest", "Newest", "A-Z", "Z-A" };
 
         private void DrawImportList()
