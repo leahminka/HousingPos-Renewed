@@ -161,13 +161,15 @@ namespace HousingPos
                 Config.UploadItems ??= new List<HousingItem>();
                 Config.CloudMap ??= new List<CloudMap>();
 
-                // Migrate users from the retired default cloud endpoint while preserving
-                // any intentionally configured custom endpoint. Keep the existing MD5
-                // salt stable so existing uploader hashes remain compatible.
+                // Move every existing installation to the shared cloud service and salt.
+                // Reset the legacy persisted tag collection; upload tags are now temporary
+                // selections managed by the upload window.
                 if (Config.Version < 1)
                 {
                     Config.DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
                     Config.Md5Salt = "CSKM153q";
+                    Config.Tags = new List<string>();
+                    Config.TagsSelectList = new List<bool>();
                     Config.Version = 1;
                 }
                 Config.UILanguage = "en";
