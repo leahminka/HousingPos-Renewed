@@ -176,9 +176,16 @@ namespace HousingPos
                     return false;
                 }
                 var previousFlag = GetPlaceAnywhere();
-                SetPlaceAnywhere(true);
-                try { PlaceObject(structure, (IntPtr)selected->Item, item); }
-                finally { SetPlaceAnywhere(previousFlag); }
+                var restoreFlag = HasPlaceAnywhereFlags;
+                try
+                {
+                    SetPlaceAnywhere(true);
+                    PlaceObject(structure, (IntPtr)selected->Item, item);
+                }
+                finally
+                {
+                    if (restoreFlag) SetPlaceAnywhere(previousFlag);
+                }
                 return true;
             }
             catch (Exception ex)
@@ -231,8 +238,8 @@ namespace HousingPos
                     return false;
                 }
                 restorePlaceAnywhere = GetPlaceAnywhere();
-                SetPlaceAnywhere(true);
                 placeAnywhereWasChanged = HasPlaceAnywhereFlags;
+                SetPlaceAnywhere(true);
                 IsRunning = true;
                 ProgressText = $"Starting Set All: 0/{total}; {unmatched} unmatched.";
                 ProcessNext();
