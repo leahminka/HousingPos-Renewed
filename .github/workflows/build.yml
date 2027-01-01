@@ -86,7 +86,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || (github.ref == 'refs/heads/master' && contains(github.event.head_commit.message, '[release]'))
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.5.31' }}
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v{0}', steps.version.outputs.release_version) }}
           target_commitish: ${{ github.sha }}
           name: HousingPos Renewed ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || 'v1.5.31' }}
           files: latest.zip
