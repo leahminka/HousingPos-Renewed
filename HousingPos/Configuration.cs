@@ -10,7 +10,7 @@ namespace HousingPos
     [Serializable]
     public class Configuration : IPluginConfiguration
     {
-        public int Version { get; set; } = 0;
+        public int Version { get; set; } = 1;
 
         public HousingPosLanguage HousingPosLanguage = HousingPosLanguage.Client;
         public bool ShowTooltips = true;
@@ -38,7 +38,7 @@ namespace HousingPos
         public List<HousingItem> UploadItems = new List<HousingItem>();
         public bool Anonymous = true;
         public List<CloudMap> CloudMap = new List<CloudMap>();
-        public string DefaultCloudUri = "https://api.4c43.work/ffxiv";
+        public string DefaultCloudUri = "https://powdery.helioho.st/ffxiv";
         public string Md5Salt = "CSKM153q";
         // public string API_BASE_URL = "https://OHAlmaVE.api.lncldglobal.com/1.1";
         // public string CLASS_NAME = "/classes/housing";
