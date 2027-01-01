@@ -200,17 +200,18 @@ namespace HousingPos
                     error = "Enter Rotate Furniture mode and select the furniture you want to move.";
                     return false;
                 }
-                // The selected HousingItemStruct is exposed directly by HousingStructure.ActiveItem.
-                // Match it back to its owning game object instead of relying on stale manager
-                // IndoorActive/OutdoorActive pointers.
-                var activeItemPointer = (IntPtr)structure->ActiveItem;
-                var selected = GetObjects(manager).FirstOrDefault(x => x.ItemPointer == activeItemPointer);
-                if (selected.Pointer == IntPtr.Zero)
+                // ReMakePlace resolves the selected game object from the active manager's
+                // IndoorActiveObject / OutdoorActiveObject pointer. HousingStructure.ActiveItem
+                // is the transform data used by the placement functions; it is not a reliable
+                // way to discover the owning HousingGameObject through the object-list scan.
+                var module = GetModule();
+                var selected = module->Outdoor != null ? manager->OutdoorActive : manager->IndoorActive;
+                if (selected == null || selected->Item == null)
                 {
                     error = "No furniture is selected. Select the target furniture in-game first.";
                     return false;
                 }
-                if (item == null || selected.FurnitureKey != item.FurnitureKey)
+                if (item == null || selected->FurnitureKey != item.FurnitureKey)
                 {
                     error = "The selected in-game furniture does not match this layout entry.";
                     return false;
@@ -220,7 +221,7 @@ namespace HousingPos
                 try
                 {
                     SetPlaceAnywhere(true);
-                    PlaceObject(structure, selected.ItemPointer, item);
+                    PlaceObject(structure, (IntPtr)selected->Item, item);
                 }
                 finally
                 {
