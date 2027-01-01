@@ -807,7 +807,7 @@ namespace HousingPos.Gui
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
             string error = null;
-            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItem(housingItem, out error))
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItemWithDyePriority(housingItem, Config.HousingItemList, out error))
                 Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
             if (housingItem.children != null && housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
