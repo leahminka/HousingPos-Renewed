@@ -1091,19 +1091,25 @@ namespace HousingPos.Gui
 
             ImGui.Text($"Showing {filtered.Count} of {maps.Count} layouts");
 
-            ImGui.Columns(4, "CloudItemsList", true);
-            ImGui.Separator();
-            ImGui.Text(_localizer.Localize("Name")); ImGui.NextColumn();
-            ImGui.Text(_localizer.Localize("Location")); ImGui.NextColumn();
-            ImGui.Text(_localizer.Localize("Tags")); ImGui.NextColumn();
-            ImGui.Text(_localizer.Localize("Import")); ImGui.NextColumn();
-            ImGui.Separator();
-            foreach (var entry in filtered)
+            // Keep the search/filter/sort controls and result count above the
+            // independently scrolling results region.
+            if (ImGui.BeginChild("##CloudImportResults", new Vector2(0, 0), false))
             {
-                DrawImportRow(entry.Index, entry.Map);
+                ImGui.Columns(4, "CloudItemsList", true);
                 ImGui.Separator();
+                ImGui.Text(_localizer.Localize("Name")); ImGui.NextColumn();
+                ImGui.Text(_localizer.Localize("Location")); ImGui.NextColumn();
+                ImGui.Text(_localizer.Localize("Tags")); ImGui.NextColumn();
+                ImGui.Text(_localizer.Localize("Import")); ImGui.NextColumn();
+                ImGui.Separator();
+                foreach (var entry in filtered)
+                {
+                    DrawImportRow(entry.Index, entry.Map);
+                    ImGui.Separator();
+                }
+                ImGui.Columns(1);
             }
-            ImGui.Columns(1);
+            ImGui.EndChild();
         }
         protected override void DrawUploadUi()
         {
@@ -1330,7 +1336,7 @@ namespace HousingPos.Gui
             ImGui.SetNextWindowSize(ImGuiHelpers.ScaledVector2(520, 430), ImGuiCond.FirstUseEver);
             if (ImGui.Begin($"{Plugin.Name} - Import", ref WindowCanImport, ImGuiWindowFlags.NoScrollWithMouse))
             {
-                if (CanImport && ImGui.BeginChild("##ImportCloud"))
+                if (CanImport)
                 {
                     DrawImportList();
                     if (ImGui.Button("Clear filters"))
@@ -1345,7 +1351,6 @@ namespace HousingPos.Gui
                     {
                         CanImport = false;
                     }
-                    ImGui.EndChild();
                 }
                 ImGui.End();
             }
