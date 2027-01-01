@@ -352,7 +352,7 @@ namespace HousingPos
 
             if (Config.Previewing)  // disable decorate UI
             {
-                LogError("Decorating in preview mode is dangerous. Moving items will also move them in your actual house layout, so proceed with caution.");
+                LogError("Decorating in preview mode can be dangerous! Moving items will affect your own house layout. Please proceed with caution.");
                 return;
             }
 
@@ -380,7 +380,7 @@ namespace HousingPos
             {
                 if (Config.Previewing)  // disable decorate UI
                 {
-                    LogError("Decorating in preview mode is dangerous. Moving items will also move them in your actual house layout, so proceed with caution.");
+                    LogError("Decorating in preview mode can be dangerous! Moving items will affect your own house layout. Please proceed with caution.");
                     this.UIFuncHook.Original(a1, a2, (char)0);
                     return;
                 }
