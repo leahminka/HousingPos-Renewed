@@ -194,68 +194,9 @@ namespace HousingPos
         // HousingStructure.ActiveItem is the authoritative selection; the manager's
         // IndoorActive/OutdoorActive slots can retain stale pointers and must not be used
         // as a fallback because that can move a different piece of furniture.
-        public bool TrySetSelected(HousingItem item, out string error)
-        {
-            error = null;
-            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
-            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
-            if (item == null) { error = "No layout entry is selected."; return false; }
-            try
-            {
-                var structure = GetStructure();
-                var manager = GetManager(GetModule());
-                if (!CanPlace(structure) || manager == null)
-                {
-                    error = "Enter Rotate Furniture mode and select the furniture you want to move.";
-                    return false;
-                }
+        // Compatibility entry point: individual Set resolves the matching live furniture object from the layout entry.
+        public bool TrySetSelected(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
 
-                // Do not infer the selection from IndoorActive/OutdoorActive. Those
-                // manager slots may contain stale selections from a previous target.
-                var activeItem = structure->ActiveItem;
-                if (activeItem == null)
-                {
-                    error = "No furniture is selected. Select the target furniture in-game first.";
-                    return false;
-                }
-
-                // Confirm the active native item belongs to exactly one live furniture
-                // object in the current housing manager before changing its transform.
-                var activePointer = (IntPtr)activeItem;
-                var matches = GetObjects(manager).Where(x => x.ItemPointer == activePointer).ToList();
-                if (matches.Count != 1)
-                {
-                    error = matches.Count == 0
-                        ? "The selected furniture could not be verified in the current house. Nothing was changed."
-                        : "The selected furniture matches multiple house objects. Nothing was changed.";
-                    return false;
-                }
-
-                var previousFlags = CapturePlacementFlags();
-                var restoreFlags = HasPlaceAnywhereFlags;
-                try
-                {
-                    SetPlaceAnywhere(true);
-                    PlaceObject(structure, activePointer, item, true);
-                }
-                finally
-                {
-                    if (restoreFlags) RestorePlacementFlags(previousFlags);
-                }
-                return true;
-            }
-            catch (Exception ex)
-            {
-                error = "Native Set failed: " + ex.Message;
-                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native Global UI individual Set failed.");
-                return false;
-            }
-        }
-
-        // Draw on Screen buttons are attached to layout entries, not to the game's
-        // currently selected furniture. Resolve the matching live housing object by
-        // furniture identity and nearest current transform, then place that object's
-        // native item directly.
         public bool TrySetLayoutItem(HousingItem item, out string error)
         {
             error = null;
