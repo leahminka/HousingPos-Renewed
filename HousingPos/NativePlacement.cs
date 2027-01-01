@@ -220,6 +220,10 @@ namespace HousingPos
                     return false;
                 }
 
+                // A new individual Set attempt replaces the previously tracked object.
+                selectedTransformItemPointer = IntPtr.Zero;
+                selectedTransformFurnitureKey = 0;
+
                 var candidates = GetObjects(manager).Where(x => x.FurnitureKey == item.FurnitureKey).ToList();
                 if (candidates.Count == 0)
                 {
