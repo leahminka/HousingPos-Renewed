@@ -205,13 +205,13 @@ namespace HousingPos.Gui
                     ImGui.SetTooltip("May reduce FPS");
             }
             SyncInGameSelectedFurniture();
-            ImGui.SetWindowFontScale(0.75f);
-            ImGui.TextDisabled("↔");
+            ImGui.SetWindowFontScale(1.0f);
+            ImGui.TextColored(new Vector4(1f, 1f, 1f, 1f), "↔");
             ImGui.SetWindowFontScale(1.0f);
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("X:");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
             if (DrawTransformInput("##placeX", ref Config.PlaceX, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count) 
@@ -224,14 +224,14 @@ namespace HousingPos.Gui
                 else transformSavePending = true;
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            ImGui.SetWindowFontScale(0.75f);
-            ImGui.TextDisabled("↕");
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
+            ImGui.SetWindowFontScale(1.0f);
+            ImGui.TextColored(new Vector4(1f, 1f, 1f, 1f), "↕");
             ImGui.SetWindowFontScale(1.0f);
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Y:");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
             if (DrawTransformInput("##placeY", ref Config.PlaceY, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
@@ -244,14 +244,14 @@ namespace HousingPos.Gui
                 else transformSavePending = true;
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
-            ImGui.SetWindowFontScale(0.75f);
-            ImGui.TextDisabled("↗");
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
+            ImGui.SetWindowFontScale(1.0f);
+            ImGui.TextColored(new Vector4(1f, 1f, 1f, 1f), "↗");
             ImGui.SetWindowFontScale(1.0f);
             ImGui.SameLine(0, 2 * ImGuiHelpers.GlobalScale);
             ImGui.Text("Z:");
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
             if (DrawTransformInput("##placeZ", ref Config.PlaceZ, 0.01f, 0.1f))
             {
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
@@ -264,10 +264,10 @@ namespace HousingPos.Gui
                 else transformSavePending = true;
             }
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
             ImGui.Text(_localizer.Localize("Rotate:"));
             ImGui.SameLine();
-            ImGui.SetNextItemWidth(100 * ImGuiHelpers.GlobalScale);
+            ImGui.SetNextItemWidth(65 * ImGuiHelpers.GlobalScale);
             float rotateDegree = Config.PlaceRotate / (float)Math.PI * 180;
             if (DrawTransformInput("##placeRotate", ref rotateDegree, 1f, 5f, -180f, 180f))
             {
