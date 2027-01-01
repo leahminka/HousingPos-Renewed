@@ -807,7 +807,7 @@ namespace HousingPos.Gui
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
             string error = null;
-            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItem(housingItem, out error))
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetSelected(housingItem, out error))
                 Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
             if (housingItem.children != null && housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
@@ -1117,8 +1117,12 @@ namespace HousingPos.Gui
                         ImGui.SameLine();
                         if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
                         {
-                            SetFurniture(i, housingItem);
-                            Config.HiddenScreenItemHistory.Add(i);
+                            Config.SelectedItemIndex = i;
+                            string setError = null;
+                            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItem(housingItem, out setError))
+                                Plugin.LogError(setError ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
+                            else
+                                Config.HiddenScreenItemHistory.Add(i);
                             Config.Save();
                         }
                         ImGui.SameLine();
