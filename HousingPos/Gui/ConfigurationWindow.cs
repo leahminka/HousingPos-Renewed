@@ -36,6 +36,7 @@ namespace HousingPos.Gui
         private static readonly string[] UploadTagOptions = { "Whole House", "Far Eastern", "Modern", "Plants", "Loft", "Cartoon Style" };
         private static readonly string[] UploadHouseTypes = { "Apartment", "Private Chambers", "Small", "Medium", "Large" };
         private string ImportNameSearch = string.Empty;
+        private string FurnitureSearch = string.Empty;
         private string ImportTagSearch = string.Empty;
         private string ImportCategory = string.Empty;
         private int ImportSortMode = 0;
@@ -421,6 +422,11 @@ namespace HousingPos.Gui
                     }
                 }
             }
+            // Keep furniture search on the bottom control row, left of Create List.
+            // The remaining width adapts to the current window width and UI scale.
+            ImGui.SetNextItemWidth(Math.Max(120 * ImGuiHelpers.GlobalScale,
+                ImGui.GetContentRegionAvail().X - (270 * ImGuiHelpers.GlobalScale)));
+            ImGui.InputTextWithHint("##FurnitureSearch", "Search furniture...", ref FurnitureSearch, 128);
             ImGui.SameLine(ImGui.GetColumnWidth() - (260 * ImGuiHelpers.GlobalScale));
             if (ImGui.Button("Create List"))
             {
@@ -717,9 +723,19 @@ namespace HousingPos.Gui
                 ImGui.Text(_localizer.Localize("Single Export")); ImGui.NextColumn();
             }
             ImGui.Separator();
-            for (int i = 0; i < Config.HousingItemList.Count(); i++)
+            string furnitureQuery = FurnitureSearch.Trim();
+            var visibleFurniture = Config.HousingItemList
+                .Select((item, index) => new { Item = item, Index = index })
+                .Where(entry => string.IsNullOrWhiteSpace(furnitureQuery)
+                    || (entry.Item.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0
+                    || (entry.Item.children != null && entry.Item.children.Any(child =>
+                        (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0)))
+                .ToList();
+
+            foreach (var entry in visibleFurniture)
             {
-                var housingItem = Config.HousingItemList[i];
+                int i = entry.Index;
+                var housingItem = entry.Item;
                 var displayName = housingItem.Name;
                 if (i == Config.SelectedItemIndex)
                     displayName = '\ue06f' + displayName;
@@ -753,6 +769,11 @@ namespace HousingPos.Gui
                         DrawIcon(item.Value.Icon, new Vector2(20, 20));
                         ImGui.SameLine();
                     }
+                    bool hasMatchingChild = !string.IsNullOrWhiteSpace(furnitureQuery)
+                        && housingItem.children.Any(child =>
+                            (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0);
+                    if (hasMatchingChild)
+                        ImGui.SetNextItemOpen(true, ImGuiCond.Always);
                     bool open1 = ImGui.TreeNode(displayName);
                     ImGui.NextColumn();
                     DrawRow(i, housingItem);
@@ -761,6 +782,9 @@ namespace HousingPos.Gui
                         for (int j = 0; j < housingItem.children.Count; j++)
                         {
                             var childItem = housingItem.children[j];
+                            if (!string.IsNullOrWhiteSpace(furnitureQuery)
+                                && (childItem.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) < 0)
+                                continue;
                             displayName = childItem.Name;
                             item = HousingPos.Data.GetExcelSheet<Item>().GetRow(childItem.ItemKey);
                             if (item != null)
