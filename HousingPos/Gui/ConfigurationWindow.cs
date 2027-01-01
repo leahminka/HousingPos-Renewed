@@ -160,9 +160,6 @@ namespace HousingPos.Gui
                 ImGui.SetTooltip(_localizer.Localize("Preview remains active while enabled. Disable Preview to restore your original house."));
             }
 
-            if (ImGui.Checkbox(_localizer.Localize("BDTH"), ref Config.BDTH)) Config.Save();
-            if (Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip(_localizer.Localize("BDTH integrate: leave the position set to BDTH."));
             ImGui.SameLine();
             if (ImGui.Checkbox(_localizer.Localize("Single Export"), ref Config.SingleExport)) Config.Save();
             if (Config.ShowTooltips && ImGui.IsItemHovered())
@@ -573,28 +570,17 @@ namespace HousingPos.Gui
             CanUpload = true;
         }
 
-        private void BDTHSet(int i, HousingItem housingItem)
+        private void SetFurniture(int i, HousingItem housingItem)
         {
             Config.SelectedItemIndex = i;
             Config.PlaceX = housingItem.X;
             Config.PlaceY = housingItem.Y;
             Config.PlaceZ = housingItem.Z;
             Config.PlaceRotate = housingItem.Rotate;
-            // Current BDTH upstream still exposes Set through /bdth X Y Z rotation.
-            // The command expects invariant-culture coordinates and rotation in radians.
-            string bdthCommand = string.Format(CultureInfo.InvariantCulture,
-                "/bdth {0:R} {1:R} {2:R} {3:R}",
-                housingItem.X, housingItem.Y, housingItem.Z, housingItem.Rotate);
-            try
-            {
-                Plugin.Log($"BDTH Set dispatch: {bdthCommand}");
-                HousingPos.CommandManager.ProcessCommand(bdthCommand);
-            }
-            catch (Exception ex)
-            {
-                Plugin.LogError($"BDTH Set command could not be dispatched: {ex.Message}", ex.ToString());
-            }
-            if (housingItem.children.Count > 0)
+            string error = null;
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetSelected(housingItem, out error))
+                Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode and select the matching furniture item.");
+            if (housingItem.children != null && housingItem.children.Count > 0)
                 housingItem.ReCalcChildrenPos();
             Config.Save();
         }
@@ -607,14 +593,9 @@ namespace HousingPos.Gui
             var colorName = HousingPos.Data.GetExcelSheet<Stain>().GetRow(housingItem.Stain).Name;
             ImGui.Text($"{colorName}"); ImGui.NextColumn();
             string uniqueID = childIndex == -1 ? i.ToString() : i.ToString() + "_" + childIndex.ToString();
-            if (Config.BDTH)
-            {
-                if (ImGui.Button(_localizer.Localize("Set") + "##" + uniqueID))
-                {
-                    BDTHSet(i, housingItem);
-                }
-                ImGui.NextColumn();
-            }
+            if (ImGui.Button(_localizer.Localize("Set") + "##" + uniqueID))
+                SetFurniture(i, housingItem);
+            ImGui.NextColumn();
             if (Config.Grouping)
             {
                 var index = Config.GroupingList.IndexOf(i);
@@ -665,9 +646,37 @@ namespace HousingPos.Gui
         }
         private void DrawItemList()
         {
-            // name, x, t, z, r, color, set
+            if (Plugin.NativePlacement == null || !Plugin.NativePlacement.IsAvailable)
+            {
+                ImGui.TextColored(new Vector4(1.0f, 0.65f, 0.2f, 1.0f), "Native placement could not initialize. Check the plugin log.");
+            }
+            else if (Plugin.NativePlacement.IsRunning)
+            {
+                if (ImGui.Button("Cancel Set All"))
+                    Plugin.NativePlacement.CancelSetAll();
+                ImGui.SameLine();
+                ImGui.TextUnformatted(Plugin.NativePlacement.ProgressText);
+            }
+            else
+            {
+                if (ImGui.Button("Set All"))
+                {
+                    if (!Plugin.NativePlacement.StartSetAll(Config.HousingItemList, out var placementError))
+                        Plugin.LogError(placementError);
+                }
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(110 * ImGuiHelpers.GlobalScale);
+                int interval = Math.Max(100, Config.NativePlacementIntervalMs);
+                if (ImGui.DragInt("Interval (ms)", ref interval, 10, 100, 3000))
+                {
+                    Config.NativePlacementIntervalMs = Math.Max(100, Math.Min(3000, interval));
+                    Config.Save();
+                }
+            }
+
+            // name, x, y, z, rotation, color, set
             int columns = 6;
-            if (Config.BDTH) columns += 1;
+            columns += 1;
             if (Config.SingleExport) columns += 1;
             if (Config.Grouping) columns += 1;
             ImGui.Columns(columns, "ItemList", true);
@@ -678,13 +687,10 @@ namespace HousingPos.Gui
             ImGui.Text(_localizer.Localize("Z")); ImGui.NextColumn();
             ImGui.Text(_localizer.Localize("Rotate")); ImGui.NextColumn();
             ImGui.Text(_localizer.Localize("Color")); ImGui.NextColumn();
-            if (Config.BDTH)
-            {
-                ImGui.Text(_localizer.Localize("BDTH Set"));
-                if (Config.ShowTooltips && ImGui.IsItemHovered())
-                    ImGui.SetTooltip("Set applies this row's coordinates to the furniture currently selected in BDTH. Select the target item and switch BDTH to Rotate mode first.");
-                ImGui.NextColumn();
-            }
+            ImGui.Text(_localizer.Localize("Set"));
+            if (Config.ShowTooltips && ImGui.IsItemHovered())
+                ImGui.SetTooltip("Select the matching furniture in Rotate Furniture mode, then click Set to apply this layout entry's position and rotation.");
+            ImGui.NextColumn();
             if (Config.Grouping)
             {
                 ImGui.Text(_localizer.Localize("Grouping")); ImGui.NextColumn();
@@ -804,14 +810,11 @@ namespace HousingPos.Gui
                             ImGui.Text(displayName);
                         }
                         ImGui.SameLine();
-                        if (Config.BDTH)
+                        if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
                         {
-                            if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
-                            {
-                                BDTHSet(i, housingItem);
-                                Config.HiddenScreenItemHistory.Add(i);
-                                Config.Save();
-                            }
+                            SetFurniture(i, housingItem);
+                            Config.HiddenScreenItemHistory.Add(i);
+                            Config.Save();
                         }
                         ImGui.SameLine();
                         if (Config.Grouping)

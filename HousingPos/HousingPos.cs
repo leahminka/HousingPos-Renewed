@@ -28,6 +28,7 @@ namespace HousingPos
         public PluginUi Gui { get; private set; }
         public Configuration Config { get; private set; }
         public OpcodeDefinition Opcode { get; private set; }
+        public NativePlacement NativePlacement { get; private set; }
 
 
         [PluginService]
@@ -93,6 +94,8 @@ namespace HousingPos
             // even when services, hooks, or the UI were never initialized.
             try
             {
+                NativePlacement?.Dispose();
+                NativePlacement = null;
                 if (Condition != null)
                     Condition.ConditionChange -= OnConditionChange;
             }
@@ -201,6 +204,7 @@ namespace HousingPos
                 _localizer = new Localizer(Config.UILanguage);
 
                 Initialize();
+                NativePlacement = new NativePlacement(this);
 
                 CommandManager.AddHandler("/hous", new CommandInfo(CommandHandler)
                 {

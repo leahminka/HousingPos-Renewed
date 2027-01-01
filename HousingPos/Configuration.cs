@@ -44,7 +44,7 @@ namespace HousingPos
         // public string CLASS_NAME = "/classes/housing";
         // public string SessionToken = "";
 
-        public bool BDTH = false;
+        public int NativePlacementIntervalMs = 500;
         public bool SingleExport = false;
         public bool SyncPos = false;
         public int SelectedItemIndex = -1;

@@ -1,0 +1,298 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using System.Runtime.InteropServices;
+using System.Threading;
+using System.Threading.Tasks;
+using Dalamud.Hooking;
+using HousingPos.Objects;
+
+namespace HousingPos
+{
+    /// <summary>Native furniture placement adapted from the ReMakePlace placement flow.</summary>
+    public sealed unsafe class NativePlacement : IDisposable
+    {
+        private const string SelectSig = "48 85 D2 0F 84 ?? ?? ?? ?? 53 41 56 48 83 EC ?? 48 89 6C 24";
+        private const string PlaceSig = "48 89 5C 24 10 48 89 74 24 18 57 48 83 EC 20 4C 8B 41 18 33 FF 0F B6 F2";
+        private readonly HousingPos plugin;
+        private readonly IntPtr moduleAddress, worldAddress;
+        private Hook<SelectItemDelegate> selectHook;
+        private Hook<PlaceItemDelegate> placeHook;
+        private readonly Queue<(HousingItem Item, IntPtr Pointer)> queue = new();
+        private CancellationTokenSource cancellation;
+        private int total, completed, placed, unmatched, failed;
+        private bool disposed;
+
+        public bool IsAvailable => !disposed && selectHook != null && placeHook != null && moduleAddress != IntPtr.Zero && worldAddress != IntPtr.Zero;
+        public bool IsRunning { get; private set; }
+        public string ProgressText { get; private set; } = "";
+
+        [UnmanagedFunctionPointer(CallingConvention.ThisCall)] private delegate void SelectItemDelegate(IntPtr housing, IntPtr item);
+        [UnmanagedFunctionPointer(CallingConvention.ThisCall)] private delegate void PlaceItemDelegate(IntPtr housing, IntPtr item);
+
+        [StructLayout(LayoutKind.Explicit)] private struct LayoutWorld { [FieldOffset(0x40)] public HousingStructure* Structure; }
+        [StructLayout(LayoutKind.Explicit)] private struct HousingModule
+        {
+            [FieldOffset(0x08)] public HousingObjectManager* Outdoor;
+            [FieldOffset(0x10)] public HousingObjectManager* Indoor;
+        }
+        [StructLayout(LayoutKind.Explicit)] private struct HousingStructure
+        {
+            [FieldOffset(0x00)] public int Mode;
+            [FieldOffset(0x18)] public HousingItemStruct* ActiveItem;
+        }
+        [StructLayout(LayoutKind.Explicit)] private struct HousingItemStruct
+        {
+            [FieldOffset(0x50)] public Vector3 Position;
+            [FieldOffset(0x60)] public Quaternion Rotation;
+        }
+        [StructLayout(LayoutKind.Explicit)] private struct HousingObjectManager
+        {
+            [FieldOffset(0x12628)] public HousingGameObject* IndoorActive;
+            [FieldOffset(0x129F8)] public HousingGameObject* OutdoorActive;
+        }
+        [StructLayout(LayoutKind.Explicit, Size = 0x1D0)] private struct HousingGameObject
+        {
+            [FieldOffset(0x084)] public uint FurnitureKey;
+            [FieldOffset(0x0B0)] public float X;
+            [FieldOffset(0x0B4)] public float Y;
+            [FieldOffset(0x0B8)] public float Z;
+            [FieldOffset(0x108)] public HousingItemStruct* Item;
+        }
+
+        public NativePlacement(HousingPos plugin)
+        {
+            this.plugin = plugin;
+            IntPtr module = IntPtr.Zero, world = IntPtr.Zero;
+            try
+            {
+                module = HousingPos.Scanner.GetStaticAddressFromSig("48 8B 05 ?? ?? ?? ?? 8B 52");
+                world = HousingPos.Scanner.GetStaticAddressFromSig("48 8B D1 48 8B 0D ?? ?? ?? ?? 48 85 C9 74 0A", 3);
+                var select = HousingPos.Scanner.ScanText(SelectSig);
+                var place = HousingPos.Scanner.ScanText(PlaceSig);
+                if (module == IntPtr.Zero || world == IntPtr.Zero || select == IntPtr.Zero || place == IntPtr.Zero)
+                    throw new InvalidOperationException("One or more native housing signatures could not be resolved.");
+                moduleAddress = module;
+                worldAddress = world;
+                selectHook = HousingPos.Hook.HookFromAddress<SelectItemDelegate>(select, SelectDetour);
+                placeHook = HousingPos.Hook.HookFromAddress<PlaceItemDelegate>(place, PlaceDetour);
+                selectHook.Enable();
+                placeHook.Enable();
+                HousingPos.PluginLog.Info("HousingPos Renewed: native furniture placement initialized.");
+            }
+            catch (Exception ex)
+            {
+                DisposeHooks();
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native furniture placement could not initialize.");
+            }
+        }
+
+        private void SelectDetour(IntPtr housing, IntPtr item) => selectHook.Original(housing, item);
+        private void PlaceDetour(IntPtr housing, IntPtr item) => placeHook.Original(housing, item);
+        private HousingModule* GetModule() => moduleAddress == IntPtr.Zero ? null : (HousingModule*)Marshal.ReadIntPtr(moduleAddress);
+        private HousingStructure* GetStructure()
+        {
+            if (worldAddress == IntPtr.Zero) return null;
+            var world = (LayoutWorld*)Marshal.ReadIntPtr(worldAddress);
+            return world == null ? null : world->Structure;
+        }
+        private HousingObjectManager* GetManager(HousingModule* module) =>
+            module == null ? null : (module->Outdoor != null ? module->Outdoor : module->Indoor);
+        private bool CanPlace(HousingStructure* structure) => structure != null && structure->Mode == 2 && structure->ActiveItem != null;
+
+        private List<(IntPtr Pointer, HousingGameObject* Object)> GetObjects(HousingObjectManager* manager)
+        {
+            var result = new List<(IntPtr, HousingGameObject*)>();
+            if (manager == null) return result;
+            var pointers = (ulong*)((byte*)manager + 0x11260);
+            for (int i = 0; i < 600; i++)
+            {
+                if (pointers[i] == 0) continue;
+                var obj = (HousingGameObject*)pointers[i];
+                if (obj != null && obj->Item != null && obj->FurnitureKey != 0)
+                    result.Add(((IntPtr)obj, obj));
+            }
+            return result;
+        }
+
+        private IEnumerable<HousingItem> Flatten(IEnumerable<HousingItem> items)
+        {
+            foreach (var item in items ?? Enumerable.Empty<HousingItem>())
+            {
+                if (item == null) continue;
+                yield return item;
+                if (item.children != null)
+                    foreach (var child in Flatten(item.children)) yield return child;
+            }
+        }
+
+        public bool TrySetSelected(HousingItem item, out string error)
+        {
+            error = null;
+            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
+            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null)
+                {
+                    error = "Enter Rotate Furniture mode and select the furniture you want to move.";
+                    return false;
+                }
+                var selected = manager->OutdoorActive != null ? manager->OutdoorActive : manager->IndoorActive;
+                if (selected == null || selected->Item == null)
+                {
+                    error = "No furniture is selected. Select the target furniture in-game first.";
+                    return false;
+                }
+                if (item == null || selected->FurnitureKey != item.FurnitureKey)
+                {
+                    error = "The selected in-game furniture does not match this layout entry.";
+                    return false;
+                }
+                PlaceObject(structure, (IntPtr)selected->Item, item);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                error = "Native Set failed: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native individual Set failed.");
+                return false;
+            }
+        }
+
+        public bool StartSetAll(IList<HousingItem> layout, out string error)
+        {
+            error = null;
+            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
+            if (IsRunning) { error = "Set All is already running."; return false; }
+            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null)
+                {
+                    error = "Enter Rotate Furniture mode before using Set All.";
+                    return false;
+                }
+                var targets = Flatten(layout).ToList();
+                var available = GetObjects(manager).ToList();
+                queue.Clear();
+                unmatched = 0;
+                foreach (var target in targets)
+                {
+                    if (target.FurnitureKey == 0) { unmatched++; continue; }
+                    var match = available.Where(x => x.Object->FurnitureKey == target.FurnitureKey)
+                        .OrderBy(x =>
+                        {
+                            var obj = x.Object;
+                            var dx = obj->X - target.X; var dy = obj->Y - target.Y; var dz = obj->Z - target.Z;
+                            return dx * dx + dy * dy + dz * dz;
+                        }).FirstOrDefault();
+                    if (match.Pointer == IntPtr.Zero) { unmatched++; continue; }
+                    queue.Enqueue((target, (IntPtr)match.Object->Item));
+                    available.RemoveAll(x => x.Pointer == match.Pointer);
+                }
+                total = targets.Count; completed = placed = failed = 0;
+                cancellation?.Cancel(); cancellation?.Dispose();
+                cancellation = new CancellationTokenSource();
+                if (queue.Count == 0)
+                {
+                    ProgressText = $"Nothing matched; {unmatched} layout entries were unmatched.";
+                    error = ProgressText;
+                    return false;
+                }
+                IsRunning = true;
+                ProgressText = $"Starting Set All: 0/{total}; {unmatched} unmatched.";
+                ProcessNext();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                queue.Clear(); IsRunning = false;
+                error = "Could not start Set All: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to prepare native Set All.");
+                return false;
+            }
+        }
+
+        private void ProcessNext()
+        {
+            if (!IsRunning || disposed) return;
+            if (cancellation == null || cancellation.IsCancellationRequested) { Finish(true); return; }
+            if (queue.Count == 0) { Finish(false); return; }
+            var next = queue.Dequeue();
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null)
+                    throw new InvalidOperationException("Rotate Furniture mode is no longer active.");
+                if (!GetObjects(manager).Any(x => x.Pointer == next.Pointer))
+                    throw new InvalidOperationException("The matched furniture object is no longer present.");
+                PlaceObject(structure, next.Pointer, next.Item);
+                placed++;
+            }
+            catch (Exception ex)
+            {
+                failed++;
+                HousingPos.PluginLog.Warning(ex, $"HousingPos Renewed: could not place '{next.Item.Name}'.");
+            }
+            completed++;
+            ProgressText = $"Set All: {completed}/{total} processed; {placed} placed; {unmatched} unmatched; {failed} failed.";
+            if (queue.Count == 0) { Finish(false); return; }
+            var token = cancellation.Token;
+            var delay = Math.Max(100, Math.Min(3000, plugin.Config.NativePlacementIntervalMs));
+            Task.Delay(delay, token).ContinueWith(task =>
+            {
+                if (!task.IsCanceled && !token.IsCancellationRequested && !disposed)
+                    HousingPos.Framework.RunOnFrameworkThread(ProcessNext);
+            }, TaskScheduler.Default);
+        }
+
+        private void PlaceObject(HousingStructure* structure, IntPtr pointer, HousingItem item)
+        {
+            if (structure == null || pointer == IntPtr.Zero || selectHook == null || placeHook == null)
+                throw new InvalidOperationException("Furniture selection or placement hook is unavailable.");
+            selectHook.Original((IntPtr)structure, pointer);
+            var active = structure->ActiveItem;
+            if (active == null) throw new InvalidOperationException("The game did not activate the selected furniture.");
+            active->Position = new Vector3(item.X, item.Y, item.Z);
+            active->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, item.Rotate);
+            placeHook.Original((IntPtr)structure, pointer);
+        }
+
+        public void CancelSetAll()
+        {
+            if (!IsRunning) return;
+            cancellation?.Cancel();
+            queue.Clear();
+            Finish(true);
+        }
+        private void Finish(bool cancelled)
+        {
+            IsRunning = false; queue.Clear();
+            cancellation?.Dispose(); cancellation = null;
+            ProgressText = cancelled
+                ? $"Set All cancelled: {placed} placed; {unmatched} unmatched; {failed} failed."
+                : $"Set All finished: {placed} placed; {unmatched} unmatched; {failed} failed.";
+            HousingPos.PluginLog.Info("HousingPos Renewed: " + ProgressText);
+        }
+        private void DisposeHooks()
+        {
+            try { if (selectHook != null) { if (selectHook.IsEnabled) selectHook.Disable(); selectHook.Dispose(); selectHook = null; } }
+            catch (Exception ex) { HousingPos.PluginLog.Warning(ex, "Failed to dispose native selection hook."); }
+            try { if (placeHook != null) { if (placeHook.IsEnabled) placeHook.Disable(); placeHook.Dispose(); placeHook = null; } }
+            catch (Exception ex) { HousingPos.PluginLog.Warning(ex, "Failed to dispose native placement hook."); }
+        }
+        public void Dispose()
+        {
+            if (disposed) return;
+            disposed = true; cancellation?.Cancel(); cancellation?.Dispose(); cancellation = null;
+            queue.Clear(); IsRunning = false; DisposeHooks();
+        }
+    }
+}
