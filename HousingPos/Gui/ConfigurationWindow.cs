@@ -523,15 +523,20 @@ namespace HousingPos.Gui
             {
                 if (Config.Grouping)
                 {
-                    if (Config.GroupingList.Count > 1)
+                    var selectedIndices = Config.GroupingList
+                        .Where(index => index >= 0 && index < Config.HousingItemList.Count)
+                        .Distinct()
+                        .ToList();
+                    if (selectedIndices.Count > 1)
                     {
-                        var baseItem = Config.HousingItemList[Config.GroupingList[0]];
-                        var childrenList = Config.GroupingList.GetRange(1, Config.GroupingList.Count - 1);
-                        childrenList.Sort();
-                        for (int i = childrenList.Count - 1; i >= 0; i--)
+                        int baseIndex = selectedIndices[0];
+                        var baseItem = Config.HousingItemList[baseIndex];
+                        var childrenList = selectedIndices.Skip(1).OrderByDescending(index => index).ToList();
+                        foreach (var index in childrenList)
                         {
-                            var index = childrenList[i];
+                            if (index == baseIndex) continue;
                             var housingItem = Config.HousingItemList[index];
+                            if (housingItem == null) continue;
                             housingItem.CalcRelativeTo(baseItem);
                             baseItem.children.Add(housingItem);
                             Config.HousingItemList.RemoveAt(index);
@@ -1060,8 +1065,19 @@ namespace HousingPos.Gui
                 ImGui.NextColumn();
             }
         }
+        private static void NormalizeHousingItemChildren(HousingItem item)
+        {
+            if (item == null) return;
+            item.children ??= new List<HousingItem>();
+            foreach (var child in item.children)
+                NormalizeHousingItemChildren(child);
+        }
+
         private void DrawItemList()
         {
+            if (Config.HousingItemList != null)
+                foreach (var item in Config.HousingItemList)
+                    NormalizeHousingItemChildren(item);
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.IsAvailable)
             {
                 ImGui.TextColored(new Vector4(1.0f, 0.65f, 0.2f, 1.0f), "Native placement could not initialize. Check the plugin log.");
