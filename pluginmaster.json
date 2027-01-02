@@ -4,7 +4,7 @@
     "Name": "HousingPos Renewed",
     "Punchline": "A cloud-based housing layout tool for Final Fantasy XIV. Upload layouts, browse and download shared designs, then save, import, export, preview layouts inside your own house in real time, or place furniture in-game.",
     "Description": "A cloud-based housing layout tool for Final Fantasy XIV. Upload layouts, browse and download shared designs, then save, import, export, preview layouts inside your own house in real time, or place furniture in-game.",
-    "Changelog": "v1.5.59: Commit grouped child transforms through the native placement path during live master movement, and keep Set All, Interval, and furniture Search fixed above the scrollable item rows.",
+    "Changelog": "v1.5.59: Commit grouped child transforms through native placement during live master movement, retry active-master resolution during in-game drags, and keep Set All, Interval, and furniture Search fixed above the scrollable item rows.",
     "InternalName": "HousingPos",
     "AssemblyVersion": "1.5.59.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
@@ -14,7 +14,7 @@
     "DownloadLinkUpdate": "https://github.com/leahminka/HousingPos-Renewed/releases/download/v1.5.59/latest.zip",
     "DownloadLinkTesting": "https://github.com/leahminka/HousingPos-Renewed/releases/download/v1.5.59/latest.zip",
     "IconUrl": "https://raw.githubusercontent.com/leahminka/HousingPos-Renewed/05a5bfb9c24e03657dae3a0d6efa26c086fd2eb1/images/icon.png",
-    "LastUpdate": "1798868263",
+    "LastUpdate": "1798868336",
     "IsHide": false,
     "IsTestingExclusive": false
   }
