@@ -262,6 +262,7 @@ namespace HousingPos
             HousingStructure* structure,
             HousingObjectManager* manager,
             List<(HousingItem Item, IntPtr Pointer)> children,
+            bool commitPlacement,
             out string error)
         {
             error = null;
@@ -283,17 +284,38 @@ namespace HousingPos
                         return false;
                     }
 
-                    try
+                    var liveObject = (HousingGameObject*)liveMatches[0].Pointer;
+                    HousingItemStruct* liveItem = liveObject == null ? null : liveObject->Item;
+                    if (liveObject == null || liveItem == null || (IntPtr)liveItem != child.Pointer)
                     {
-                        // Use the game's real selection and placement operation. Updating
-                        // the native transform fields alone does not reliably commit the
-                        // furniture movement to the housing placement system.
-                        PlaceObject(structure, child.Pointer, child.Item, true);
-                    }
-                    catch (Exception ex)
-                    {
-                        error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
+                        error = $"Grouped item '{child.Item.Name}' is no longer available in the current house.";
                         return false;
+                    }
+
+                    if (commitPlacement)
+                    {
+                        try
+                        {
+                            // Commit grouped furniture through the game's placement operation
+                            // only for explicit Set or after a transform drag has finished.
+                            PlaceObject(structure, child.Pointer, child.Item, true);
+                        }
+                        catch (Exception ex)
+                        {
+                            error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
+                            return false;
+                        }
+                    }
+                    else
+                    {
+                        // During live slider movement, update the native transforms directly.
+                        // Replaying select/place for every drag frame causes repeated game
+                        // placement interactions and can make the controls click through.
+                        liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
+                        liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
+                        liveObject->X = child.Item.X;
+                        liveObject->Y = child.Item.Y;
+                        liveObject->Z = child.Item.Z;
                     }
                 }
 
@@ -374,7 +396,7 @@ namespace HousingPos
             while (group.Rotate < -Math.PI) group.Rotate += (float)(Math.PI * 2);
 
             group.ReCalcChildrenPos();
-            if (!ApplyGroupedChildTransforms(structure, manager, children, out error))
+            if (!ApplyGroupedChildTransforms(structure, manager, children, true, out error))
                 HousingPos.PluginLog.Warning($"HousingPos Renewed: grouped children were not fully synchronized after master placement: {error}");
         }
 
@@ -456,7 +478,7 @@ namespace HousingPos
                 {
                     SetPlaceAnywhere(true);
                     PlaceObject(structure, match.ItemPointer, item, true);
-                    if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, out error))
+                    if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, true, out error))
                         return false;
                     selectedTransformItemPointer = match.ItemPointer;
                     selectedTransformFurnitureKey = item.FurnitureKey;
@@ -712,7 +734,7 @@ namespace HousingPos
                 liveObject->Y = item.Y;
                 liveObject->Z = item.Z;
 
-                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, out error))
+                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, false, out error))
                     return false;
 
                 return true;
@@ -721,6 +743,45 @@ namespace HousingPos
             {
                 error = "Native transform update failed: " + ex.Message;
                 HousingPos.PluginLog.Error(ex, "HousingPos Renewed: native transform update failed.");
+                return false;
+            }
+        }
+
+        // Commit grouped child placements once after the user finishes editing the
+        // transform controls. Live slider updates already moved the native transforms.
+        public bool TryCommitGroupedChildren(HousingItem item, IList<HousingItem> layout, out string error)
+        {
+            error = null;
+            if (item?.children == null || item.children.Count == 0)
+                return true;
+            if (!IsAvailable) { error = "Native placement hooks are unavailable."; return false; }
+            if (plugin.Config.Previewing) { error = "Disable HousingPos Preview before moving furniture."; return false; }
+
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null)
+                {
+                    error = "Enter Rotate Furniture mode before adjusting furniture.";
+                    return false;
+                }
+
+                if (selectedTransformItemPointer == IntPtr.Zero || selectedTransformFurnitureKey != item.FurnitureKey)
+                {
+                    if (!TryResolveTransformTarget(item, layout, manager, out error))
+                        return false;
+                }
+
+                if (!TryResolveGroupedChildren(item, layout, manager, selectedTransformItemPointer, out var groupedChildren, out error))
+                    return false;
+
+                return ApplyGroupedChildTransforms(structure, manager, groupedChildren, true, out error);
+            }
+            catch (Exception ex)
+            {
+                error = "Grouped furniture commit failed: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: grouped furniture commit failed.");
                 return false;
             }
         }
