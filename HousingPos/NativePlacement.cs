@@ -43,6 +43,8 @@ namespace HousingPos
         private List<(HousingItem Item, IntPtr Pointer)> liveDragChildren = new();
         private Vector3 lastLiveDragPosition;
         private Quaternion lastLiveDragRotation;
+        private IntPtr selectedTransformGroupPointer = IntPtr.Zero;
+        private List<(HousingItem Item, IntPtr Pointer)> selectedTransformGroupChildren = new();
 
         public bool IsAvailable => !disposed && selectHook != null && placeHook != null && moduleAddress != IntPtr.Zero && worldAddress != IntPtr.Zero;
         public bool IsRunning { get; private set; }
@@ -232,6 +234,7 @@ namespace HousingPos
             public uint FurnitureKey;
             public byte Stain;
             public float X, Y, Z;
+            public float Rotate;
         }
 
         private List<PlacedObjectRef> GetObjects(HousingObjectManager* manager)
@@ -250,10 +253,119 @@ namespace HousingPos
                         ItemPointer = (IntPtr)obj->Item,
                         FurnitureKey = obj->FurnitureKey,
                         Stain = obj->Stain,
-                        X = obj->X, Y = obj->Y, Z = obj->Z
+                        X = obj->X, Y = obj->Y, Z = obj->Z,
+                        Rotate = (float)(2.0 * Math.Atan2(obj->Item->Rotation.Y, obj->Item->Rotation.W))
                     });
             }
             return result;
+        }
+
+        // Capture furniture from the active house without requiring Rotate Furniture
+        // mode and without modifying any in-game object.
+        public bool TryReadHouse(out List<HousingItem> items, out string error)
+        {
+            items = new List<HousingItem>();
+            error = null;
+            if (!IsAvailable)
+            {
+                error = "Native housing access is unavailable.";
+                return false;
+            }
+
+            try
+            {
+                var manager = GetManager(GetModule());
+                if (manager == null)
+                {
+                    error = "The game is not currently providing an active housing object manager. Enter your house and try again.";
+                    return false;
+                }
+
+                var objects = GetObjects(manager);
+                if (objects.Count == 0)
+                {
+                    error = "No placed furniture was found. Make sure you are inside your house and try again.";
+                    return false;
+                }
+
+                var furnitureSheet = HousingPos.Data.GetExcelSheet<HousingFurniture>();
+                if (furnitureSheet == null)
+                {
+                    error = "The game's housing furniture data is not available.";
+                    return false;
+                }
+
+                foreach (var obj in objects)
+                {
+                    var furniture = furnitureSheet.GetRow(obj.FurnitureKey);
+                    if (furniture.RowId == 0 || furniture.Item.RowId == 0)
+                        continue;
+
+                    var item = furniture.Item.Value;
+                    if (!float.IsFinite(obj.X) || !float.IsFinite(obj.Y) ||
+                        !float.IsFinite(obj.Z) || !float.IsFinite(obj.Rotate))
+                        continue;
+
+                    items.Add(new HousingItem(obj.FurnitureKey, furniture.ModelKey, item.RowId,
+                        obj.Stain, obj.X, obj.Y, obj.Z, obj.Rotate, item.Name.ToString()));
+                }
+
+                if (items.Count == 0)
+                {
+                    error = "Furniture was detected, but none of its entries could be resolved through the game's furniture data.";
+                    return false;
+                }
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                items.Clear();
+                error = "Could not read the current house: " + ex.Message;
+                HousingPos.PluginLog.Error(ex, "HousingPos Renewed: reading furniture from the current house failed.");
+                return false;
+            }
+        }
+
+        // Keep physical child pointers stable throughout repeated slider updates. Matching
+        // children again after their coordinates have already changed can associate
+        // duplicate furniture with the wrong native objects.
+        private bool TryGetCachedGroupedChildren(
+            HousingItem parent,
+            IList<HousingItem> layout,
+            HousingObjectManager* manager,
+            out List<(HousingItem Item, IntPtr Pointer)> children,
+            out string error)
+        {
+            children = new List<(HousingItem Item, IntPtr Pointer)>();
+            error = null;
+            if (parent?.children == null || parent.children.Count == 0)
+            {
+                selectedTransformGroupPointer = IntPtr.Zero;
+                selectedTransformGroupChildren.Clear();
+                return true;
+            }
+
+            var expectedItems = Flatten(parent.children).ToList();
+            if (selectedTransformGroupPointer == selectedTransformItemPointer &&
+                selectedTransformGroupChildren.Count == expectedItems.Count &&
+                expectedItems.Select((item, index) => ReferenceEquals(item, selectedTransformGroupChildren[index].Item)).All(x => x))
+            {
+                var liveObjects = GetObjects(manager);
+                if (selectedTransformGroupChildren.All(child =>
+                    liveObjects.Count(x => x.ItemPointer == child.Pointer && x.FurnitureKey == child.Item.FurnitureKey) == 1))
+                {
+                    children = selectedTransformGroupChildren;
+                    return true;
+                }
+            }
+
+            if (!TryResolveGroupedChildren(parent, layout, manager, selectedTransformItemPointer, out children, out error))
+                return false;
+
+            selectedTransformGroupPointer = selectedTransformItemPointer;
+            selectedTransformGroupChildren = children.ToList();
+            return true;
         }
 
         private static float DistanceSquared(PlacedObjectRef obj, HousingItem target)
@@ -798,7 +910,7 @@ namespace HousingPos
                 // both updated so the visible furniture follows the controls in real time.
                 // Resolve children before recalculating their layout positions so
                 // repeated furniture identities retain their correct native pointers.
-                if (!TryResolveGroupedChildren(item, layout, manager, selectedTransformItemPointer, out var groupedChildren, out error))
+                if (!TryGetCachedGroupedChildren(item, layout, manager, out var groupedChildren, out error))
                     return false;
                 if (item.children != null && item.children.Count > 0)
                     item.ReCalcChildrenPos();
@@ -859,7 +971,7 @@ namespace HousingPos
                         return false;
                 }
 
-                if (!TryResolveGroupedChildren(item, layout, manager, selectedTransformItemPointer, out var groupedChildren, out error))
+                if (!TryGetCachedGroupedChildren(item, layout, manager, out var groupedChildren, out error))
                     return false;
 
                 return ApplyGroupedChildTransforms(structure, manager, groupedChildren, true, out error);
