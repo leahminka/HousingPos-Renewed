@@ -38,7 +38,7 @@ jobs:
       - name: Download Dalamud development files
         shell: pwsh
         run: |
-          $dalamudDir = Join-Path $env:APPDATA "XIVLauncher\addon\Hooks\dev"
+          $dalamudDir = Join-Path $env:APPDATA "XIVLauncher/addon/Hooks/dev"
           New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
           Invoke-WebRequest -Uri "https://goatcorp.github.io/dalamud-distrib/latest.zip" -OutFile "dalamud.zip"
           Expand-Archive -Path "dalamud.zip" -DestinationPath $dalamudDir -Force
@@ -61,11 +61,26 @@ jobs:
           if (-not (Test-Path $manifestPath)) { throw "Package is missing HousingPos.json." }
           if (-not (Test-Path $depsPath)) { throw "Package is missing HousingPos.deps.json." }
           $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+          $sourceManifest = Get-Content "HousingPos/HousingPos.json" -Raw | ConvertFrom-Json
+          foreach ($field in @("Author", "Name", "Description", "Punchline", "InternalName", "ApplicableVersion")) {
+            if ($manifest.$field -cne $sourceManifest.$field) {
+              throw "Packaged manifest $field does not match HousingPos/HousingPos.json. Package='$($manifest.$field)' Source='$($sourceManifest.$field)'"
+            }
+          }
+          $repositoryManifest = Get-Content "pluginmaster.json" -Raw | ConvertFrom-Json
+          $repositoryEntry = @($repositoryManifest | Where-Object { $_.InternalName -eq "HousingPos" }) | Select-Object -First 1
+          if (-not $repositoryEntry) { throw "pluginmaster.json is missing the HousingPos entry." }
+          foreach ($field in @("Author", "Name", "Description", "Punchline", "InternalName", "ApplicableVersion")) {
+            if ($repositoryEntry.$field -cne $sourceManifest.$field) {
+              throw "Repository listing $field does not match HousingPos/HousingPos.json. Repository='$($repositoryEntry.$field)' Source='$($sourceManifest.$field)'"
+            }
+          }
           [xml]$project = Get-Content "HousingPos/HousingPos.csproj"
           $expectedVersion = $project.Project.PropertyGroup.Version
           if (-not $expectedVersion) { throw "Could not read project version from HousingPos.csproj." }
           if ($manifest.InternalName -ne "HousingPos") { throw "Unexpected InternalName: " + $manifest.InternalName }
           if ($manifest.AssemblyVersion -ne $expectedVersion) { throw "Unexpected package AssemblyVersion: " + $manifest.AssemblyVersion + "; expected " + $expectedVersion }
+          if ($repositoryEntry.AssemblyVersion -ne $expectedVersion) { throw "Repository AssemblyVersion does not match project version: " + $repositoryEntry.AssemblyVersion + "; expected " + $expectedVersion }
           if ([int]$manifest.DalamudApiLevel -ne 15) { throw "Unexpected DalamudApiLevel: " + $manifest.DalamudApiLevel }
           $assembly = [System.Reflection.AssemblyName]::GetAssemblyName($dll)
           if ($assembly.Name -ne "HousingPos") { throw "Unexpected DLL assembly name: " + $assembly.Name }
@@ -74,7 +89,7 @@ jobs:
           if ($deps.runtimeTarget.name -ne ".NETCoreApp,Version=v10.0") { throw "Unexpected runtime target: " + $deps.runtimeTarget.name }
           Get-ChildItem $check -File | Select-Object Name, Length | Format-Table
           Get-Item "latest.zip" | Format-List Name, Length
-          Write-Host "Package DLL identity, assembly version, runtime target, and manifest verified."
+          Write-Host "Package DLL identity, assembly version, runtime target, and source/package/repository metadata verified."
       - name: Upload packaged plugin
         uses: actions/upload-artifact@v4
         with:
