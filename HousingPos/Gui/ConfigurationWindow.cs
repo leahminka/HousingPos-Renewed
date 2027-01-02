@@ -287,6 +287,18 @@ namespace HousingPos.Gui
 
             if (transformSavePending && transformInputDeactivatedThisFrame)
             {
+                if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
+                {
+                    var selectedItem = Config.HousingItemList[Config.SelectedItemIndex];
+                    string commitError = null;
+                    if (Plugin.NativePlacement != null &&
+                        !Plugin.NativePlacement.TryCommitGroupedChildren(selectedItem, Config.HousingItemList, out commitError) &&
+                        !string.Equals(commitError, "Enter Rotate Furniture mode before adjusting furniture.", StringComparison.Ordinal))
+                    {
+                        Plugin.LogError(commitError ?? "Could not finish placing grouped furniture.");
+                    }
+                }
+
                 Config.Save();
                 transformSavePending = false;
             }
