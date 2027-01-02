@@ -1209,7 +1209,7 @@ namespace HousingPos.Gui
                             (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0);
                     if (hasMatchingChild)
                         ImGui.SetNextItemOpen(true, ImGuiCond.Always);
-                    bool open1 = ImGui.TreeNode($"{displayName}##HousingGroup_{i}");
+                    bool open1 = ImGui.TreeNodeEx($"{displayName}##HousingGroup_{i}", ImGuiTreeNodeFlags.SpanAvailWidth);
                     ImGui.NextColumn();
                     DrawRow(i, housingItem);
                     if (open1)

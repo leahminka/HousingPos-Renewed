@@ -202,7 +202,7 @@ namespace HousingPos
                     liveDragGroup.CalcRelativeTo(layoutParent);
 
                 liveDragGroup.ReCalcChildrenPos();
-                if (!ApplyGroupedChildTransforms(structure, manager, liveDragChildren, true, out var applyError))
+                if (!ApplyGroupedChildTransforms(structure, manager, liveDragChildren, false, out var applyError))
                     HousingPos.PluginLog.Warning($"HousingPos Renewed: live grouped dragging paused: {applyError}");
 
                 lastLiveDragPosition = position;
@@ -984,7 +984,7 @@ namespace HousingPos
                 liveObject->Y = item.Y;
                 liveObject->Z = item.Z;
 
-                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, true, out error))
+                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, false, out error))
                     return false;
 
                 return true;
