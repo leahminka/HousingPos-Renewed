@@ -4,7 +4,7 @@
     "Name": "HousingPos Renewed",
     "Punchline": "Save, share, and preview FFXIV housing layouts.",
     "Description": "Read housing furniture lists, save and restore layouts, organize furniture groups, draw layout markers, and preview decoration plans locally. Preview mode intercepts the client-side housing load and does not submit permanent furniture placements to the game server.",
-    "Changelog": "v1.5.42: Added a small ! icon above the Y-axis numeric control. Hovering displays the tooltip: “drag numbers to slide, double click for input”. No other UI or system behavior changed.",
+    "Changelog": "v1.5.42: Added FFXIV interior-style metadata for cloud uploads, independent interior-style filtering for cloud layouts, and metadata-aware import/export options. Existing housing-size classification and legacy layout formats remain supported.",
     "InternalName": "HousingPos",
     "AssemblyVersion": "1.5.42.0",
     "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
