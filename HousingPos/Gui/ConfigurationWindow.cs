@@ -511,7 +511,6 @@ namespace HousingPos.Gui
             }
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
-            ImGui.SameLine(ImGui.GetColumnWidth() - (72 * ImGuiHelpers.GlobalScale)); // Keep a visible gap after Artisan Import.
         }
         private void ImportCraftingListToArtisan()
         {
