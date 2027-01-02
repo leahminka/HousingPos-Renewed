@@ -354,6 +354,27 @@ namespace HousingPos.Gui
                 Config.Save();
             }
             ImGui.SameLine();
+            if (ImGui.Button("Read from House"))
+            {
+                if (Plugin.NativePlacement == null ||
+                    !Plugin.NativePlacement.TryReadHouse(out var houseItems, out var readError))
+                {
+                    Plugin.LogError(readError ?? "Native housing access is unavailable.");
+                }
+                else
+                {
+                    Config.HousingItemList = houseItems;
+                    Config.SelectedItemIndex = -1;
+                    Config.GroupingList.Clear();
+                    Config.Grouping = false;
+                    Config.HiddenScreenItemHistory.Clear();
+                    Config.LocationId = (int)HousingPos.ClientState.TerritoryType;
+                    lastGameSelectedTransformItemPointer = IntPtr.Zero;
+                    Config.Save();
+                    Plugin.Log($"Read {houseItems.Count} furniture items directly from your current house.");
+                }
+            }
+            ImGui.SameLine();
             if (!Config.Grouping && ImGui.Button(_localizer.Localize("Sort")))
             {
                 Config.SelectedItemIndex = -1;
