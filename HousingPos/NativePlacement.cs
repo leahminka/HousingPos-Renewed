@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Dalamud.Hooking;
+using Dalamud.Plugin.Services;
 using HousingPos.Objects;
 using Lumina.Excel.Sheets;
 
@@ -37,6 +38,11 @@ namespace HousingPos
         private HousingItem selectedTransformLayoutItem = null!;
         private int total, completed, placed, unmatched, failed;
         private bool disposed;
+        private IntPtr liveDragMasterPointer = IntPtr.Zero;
+        private HousingItem liveDragGroup = null!;
+        private List<(HousingItem Item, IntPtr Pointer)> liveDragChildren = new();
+        private Vector3 lastLiveDragPosition;
+        private Quaternion lastLiveDragRotation;
 
         public bool IsAvailable => !disposed && selectHook != null && placeHook != null && moduleAddress != IntPtr.Zero && worldAddress != IntPtr.Zero;
         public bool IsRunning { get; private set; }
@@ -102,6 +108,7 @@ namespace HousingPos
                 placeHook = HousingPos.Hook.HookFromAddress<PlaceItemDelegate>(place, PlaceDetour);
                 selectHook.Enable();
                 placeHook.Enable();
+                HousingPos.Framework.Update += OnFrameworkUpdate;
                 HousingPos.PluginLog.Info("HousingPos Renewed: native furniture placement initialized.");
             }
             catch (Exception ex)
@@ -112,6 +119,85 @@ namespace HousingPos
         }
 
         private void SelectDetour(IntPtr housing, IntPtr item) => selectHook.Original(housing, item);
+
+        // PlaceItem is called when a selected object is committed, not continuously
+        // throughout a mouse drag. Poll the active housing item on the framework thread
+        // so grouped children follow the master's live native transform.
+        private void OnFrameworkUpdate(IFramework framework)
+        {
+            if (disposed || !IsAvailable || IsRunning || plugin.Config?.Previewing != false)
+                return;
+
+            try
+            {
+                var structure = GetStructure();
+                var manager = GetManager(GetModule());
+                if (!CanPlace(structure) || manager == null || structure->ActiveItem == null)
+                {
+                    ResetLiveDragTracking();
+                    return;
+                }
+
+                var active = structure->ActiveItem;
+                var activePointer = (IntPtr)active;
+                if (activePointer != liveDragMasterPointer)
+                {
+                    ResetLiveDragTracking();
+                    liveDragMasterPointer = activePointer;
+
+                    if (!TryGetSelectedLayoutItem(plugin.Config.HousingItemList, out var selected, out var selectedPointer) ||
+                        selectedPointer != activePointer || selected?.children == null || selected.children.Count == 0)
+                        return;
+
+                    if (!TryResolveGroupedChildren(selected, plugin.Config.HousingItemList, manager, activePointer, out var children, out var error))
+                    {
+                        HousingPos.PluginLog.Warning($"HousingPos Renewed: could not begin live grouped dragging: {error}");
+                        return;
+                    }
+
+                    liveDragGroup = selected;
+                    liveDragChildren = children;
+                    lastLiveDragPosition = active->Position;
+                    lastLiveDragRotation = active->Rotation;
+                    return;
+                }
+
+                if (liveDragGroup == null || liveDragChildren.Count == 0)
+                    return;
+
+                var position = active->Position;
+                var rotation = active->Rotation;
+                if (Vector3.DistanceSquared(position, lastLiveDragPosition) < 0.00000001f &&
+                    Math.Abs(Quaternion.Dot(rotation, lastLiveDragRotation)) > 0.9999999f)
+                    return;
+
+                liveDragGroup.X = position.X;
+                liveDragGroup.Y = position.Y;
+                liveDragGroup.Z = position.Z;
+                liveDragGroup.Rotate = (float)(2.0 * Math.Atan2(rotation.Y, rotation.W));
+                while (liveDragGroup.Rotate > Math.PI) liveDragGroup.Rotate -= (float)(Math.PI * 2);
+                while (liveDragGroup.Rotate < -Math.PI) liveDragGroup.Rotate += (float)(Math.PI * 2);
+
+                liveDragGroup.ReCalcChildrenPos();
+                if (!ApplyGroupedChildTransforms(structure, manager, liveDragChildren, false, out var applyError))
+                    HousingPos.PluginLog.Warning($"HousingPos Renewed: live grouped dragging paused: {applyError}");
+
+                lastLiveDragPosition = position;
+                lastLiveDragRotation = rotation;
+            }
+            catch (Exception ex)
+            {
+                HousingPos.PluginLog.Warning(ex, "HousingPos Renewed: live grouped drag synchronization failed.");
+                ResetLiveDragTracking();
+            }
+        }
+
+        private void ResetLiveDragTracking()
+        {
+            liveDragMasterPointer = IntPtr.Zero;
+            liveDragGroup = null!;
+            liveDragChildren.Clear();
+        }
         private void PlaceDetour(IntPtr housing, IntPtr item)
         {
             placeHook.Original(housing, item);
@@ -268,6 +354,7 @@ namespace HousingPos
             error = null;
             var previousFlags = CapturePlacementFlags();
             var restoreFlags = commitPlacement && HasPlaceAnywhereFlags;
+            var liveObjects = GetObjects(manager);
             try
             {
                 // Keep the group's relative placement consistent with Set, including
@@ -277,7 +364,7 @@ namespace HousingPos
                     SetPlaceAnywhere(true);
                 foreach (var child in children)
                 {
-                    var liveMatches = GetObjects(manager)
+                    var liveMatches = liveObjects
                         .Where(x => x.ItemPointer == child.Pointer && x.FurnitureKey == child.Item.FurnitureKey)
                         .ToList();
                     if (liveMatches.Count != 1)
@@ -294,30 +381,27 @@ namespace HousingPos
                         return false;
                     }
 
+                    // Write the child transform directly in both live and commit paths.
+                    // For a final commit, invoke the native placement operation for the
+                    // child pointer without selecting it; selecting children here changes
+                    // ActiveItem away from the master and can make the master snap back.
+                    liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
+                    liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
+                    liveObject->X = child.Item.X;
+                    liveObject->Y = child.Item.Y;
+                    liveObject->Z = child.Item.Z;
+
                     if (commitPlacement)
                     {
                         try
                         {
-                            // Commit grouped furniture through the game's placement operation
-                            // only for explicit Set or after a transform drag has finished.
-                            PlaceObject(structure, child.Pointer, child.Item, true);
+                            placeHook.Original((IntPtr)structure, child.Pointer);
                         }
                         catch (Exception ex)
                         {
                             error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
                             return false;
                         }
-                    }
-                    else
-                    {
-                        // During live slider movement, update the native transforms directly.
-                        // Replaying select/place for every drag frame causes repeated game
-                        // placement interactions and can make the controls click through.
-                        liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
-                        liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
-                        liveObject->X = child.Item.X;
-                        liveObject->Y = child.Item.Y;
-                        liveObject->Z = child.Item.Z;
                     }
                 }
 
@@ -1032,6 +1116,8 @@ namespace HousingPos
                 catch (Exception ex) { HousingPos.PluginLog.Error(ex, "HousingPos Renewed: failed to restore placement flags during plugin shutdown."); }
                 placeAnywhereWasChanged = false;
             }
+            HousingPos.Framework.Update -= OnFrameworkUpdate;
+            ResetLiveDragTracking();
             disposed = true; cancellation?.Cancel(); cancellation?.Dispose(); cancellation = null;
             queue.Clear(); IsRunning = false; DisposeHooks();
         }
