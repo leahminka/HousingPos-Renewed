@@ -43,6 +43,8 @@ namespace HousingPos
         private List<(HousingItem Item, IntPtr Pointer)> liveDragChildren = new();
         private Vector3 lastLiveDragPosition;
         private Quaternion lastLiveDragRotation;
+        private long nextLiveDragResolveAttempt;
+        private IntPtr lastLiveDragResolutionWarningPointer = IntPtr.Zero;
         private IntPtr selectedTransformGroupPointer = IntPtr.Zero;
         private List<(HousingItem Item, IntPtr Pointer)> selectedTransformGroupChildren = new();
 
@@ -146,6 +148,18 @@ namespace HousingPos
                 {
                     ResetLiveDragTracking();
                     liveDragMasterPointer = activePointer;
+                }
+
+                // Keep retrying selection-to-layout resolution while this same item is
+                // active. The first framework tick can occur before the UI selection
+                // mapping is ready; recording the pointer and never retrying would leave
+                // grouped dragging disabled until the player selected the item again.
+                if (liveDragGroup == null || liveDragChildren.Count == 0)
+                {
+                    long now = Environment.TickCount64;
+                    if (now < nextLiveDragResolveAttempt)
+                        return;
+                    nextLiveDragResolveAttempt = now + 100;
 
                     if (!TryGetSelectedLayoutItem(plugin.Config.HousingItemList, out var selected, out var selectedPointer) ||
                         selectedPointer != activePointer || selected?.children == null || selected.children.Count == 0)
@@ -153,19 +167,21 @@ namespace HousingPos
 
                     if (!TryResolveGroupedChildren(selected, plugin.Config.HousingItemList, manager, activePointer, out var children, out var error))
                     {
-                        HousingPos.PluginLog.Warning($"HousingPos Renewed: could not begin live grouped dragging: {error}");
+                        if (lastLiveDragResolutionWarningPointer != activePointer)
+                        {
+                            HousingPos.PluginLog.Warning($"HousingPos Renewed: could not begin live grouped dragging: {error}");
+                            lastLiveDragResolutionWarningPointer = activePointer;
+                        }
                         return;
                     }
 
+                    lastLiveDragResolutionWarningPointer = IntPtr.Zero;
                     liveDragGroup = selected;
                     liveDragChildren = children;
                     lastLiveDragPosition = active->Position;
                     lastLiveDragRotation = active->Rotation;
                     return;
                 }
-
-                if (liveDragGroup == null || liveDragChildren.Count == 0)
-                    return;
 
                 var position = active->Position;
                 var rotation = active->Rotation;
@@ -199,6 +215,8 @@ namespace HousingPos
             liveDragMasterPointer = IntPtr.Zero;
             liveDragGroup = null!;
             liveDragChildren.Clear();
+            nextLiveDragResolveAttempt = 0;
+            lastLiveDragResolutionWarningPointer = IntPtr.Zero;
         }
         private void PlaceDetour(IntPtr housing, IntPtr item)
         {
