@@ -220,8 +220,6 @@ namespace HousingPos.Gui
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count) 
                 { 
                     Config.HousingItemList[Config.SelectedItemIndex].X = Config.PlaceX;
-                    if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
-                            Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
                 else transformSavePending = true;
@@ -247,8 +245,6 @@ namespace HousingPos.Gui
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
                 {
                     Config.HousingItemList[Config.SelectedItemIndex].Y = Config.PlaceY;
-                    if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
-                        Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
                 else transformSavePending = true;
@@ -895,8 +891,6 @@ namespace HousingPos.Gui
             string error = null;
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TrySetLayoutItemWithDyePriority(housingItem, Config.HousingItemList, out error))
                 Plugin.LogError(error ?? "Native placement is unavailable. Enter Rotate Furniture mode before using Set.");
-            if (housingItem.children != null && housingItem.children.Count > 0)
-                housingItem.ReCalcChildrenPos();
             Config.Save();
         }
         private void ApplySelectedTransform()
@@ -909,9 +903,6 @@ namespace HousingPos.Gui
             item.Y = Config.PlaceY;
             item.Z = Config.PlaceZ;
             item.Rotate = Config.PlaceRotate;
-            if (item.children != null && item.children.Count > 0)
-                item.ReCalcChildrenPos();
-
             string error = null;
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.TryUpdateLayoutItem(item, Config.HousingItemList, out error))
             {
@@ -1167,7 +1158,7 @@ namespace HousingPos.Gui
                             (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0);
                     if (hasMatchingChild)
                         ImGui.SetNextItemOpen(true, ImGuiCond.Always);
-                    bool open1 = ImGui.TreeNode(displayName);
+                    bool open1 = ImGui.TreeNode($"{displayName}##HousingGroup_{i}");
                     ImGui.NextColumn();
                     DrawRow(i, housingItem);
                     if (open1)

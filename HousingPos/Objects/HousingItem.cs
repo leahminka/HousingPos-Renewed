@@ -49,7 +49,7 @@ namespace HousingPos.Objects
             double dy = this.Y - baseItem.Y;
             double dz = this.Z - baseItem.Z;
             float r = (float)Math.Sqrt(dx * dx + dy * dy + dz * dz);
-            float theta = (float)Math.Acos(dy / r);
+            float theta = r <= 0.000001f ? 0f : (float)Math.Acos(Math.Clamp(dy / r, -1.0, 1.0));
             float phi = (float)(Math.Atan2(dx, dz) - baseItem.Rotate);
             relative = new Vector4(r, theta, phi, (float)(this.Rotate - baseItem.Rotate));
             return relative;
@@ -69,6 +69,9 @@ namespace HousingPos.Objects
                 children[i].Y = (float)(r * Math.Cos(theta)) + Y;
                 children[i].X = (float)(r * Math.Sin(theta) * Math.Sin(phi)) + X;
                 children[i].Z = (float)(r * Math.Sin(theta) * Math.Cos(phi)) + Z;
+                // A child may itself contain imported attachments. Recalculate its
+                // descendants relative to the child's newly computed world transform.
+                children[i].ReCalcChildrenPos();
             }
 
         }

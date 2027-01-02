@@ -210,6 +210,7 @@ namespace HousingPos
             HousingItem parent,
             IList<HousingItem> layout,
             HousingObjectManager* manager,
+            IntPtr masterItemPointer,
             out List<(HousingItem Item, IntPtr Pointer)> resolved,
             out string error)
         {
@@ -218,11 +219,14 @@ namespace HousingPos
             if (parent?.children == null || parent.children.Count == 0)
                 return true;
 
-            // Group members are separate physical housing objects. Resolve every member
-            // before changing the master so a missing/ambiguous child cannot leave a
-            // partially transformed group.
+            // Resolve every physical child against its pre-transform layout position.
+            // The master and already-resolved children are excluded so repeated
+            // furniture identities cannot be assigned to the same native object.
             var matchingLayout = layout ?? new List<HousingItem> { parent };
             var usedPointers = new HashSet<IntPtr>();
+            if (masterItemPointer != IntPtr.Zero)
+                usedPointers.Add(masterItemPointer);
+
             foreach (var child in Flatten(parent.children))
             {
                 if (child.FurnitureKey == 0)
@@ -231,10 +235,14 @@ namespace HousingPos
                     return false;
                 }
 
-                var candidates = GetObjects(manager)
-                    .Where(x => x.FurnitureKey == child.FurnitureKey)
+                var remainingLayout = Flatten(matchingLayout)
+                    .Where(x => !ReferenceEquals(x, parent) &&
+                                !resolved.Any(existing => ReferenceEquals(existing.Item, x)))
                     .ToList();
-                if (!TryFindLayoutMatchWithDyePriority(child, matchingLayout, candidates, out var match, out error))
+                var candidates = GetObjects(manager)
+                    .Where(x => x.FurnitureKey == child.FurnitureKey && !usedPointers.Contains(x.ItemPointer))
+                    .ToList();
+                if (!TryFindLayoutMatchWithDyePriority(child, remainingLayout, candidates, out var match, out error))
                     return false;
                 if (match.ItemPointer == IntPtr.Zero || !usedPointers.Add(match.ItemPointer))
                 {
@@ -249,6 +257,7 @@ namespace HousingPos
         }
 
         private bool ApplyGroupedChildTransforms(
+            HousingStructure* structure,
             HousingObjectManager* manager,
             List<(HousingItem Item, IntPtr Pointer)> children,
             out string error)
@@ -265,35 +274,37 @@ namespace HousingPos
                     return false;
                 }
 
-                var liveObject = (HousingGameObject*)liveMatches[0].Pointer;
-                HousingItemStruct* liveItem = liveObject == null ? null : liveObject->Item;
-                if (liveObject == null || liveItem == null || (IntPtr)liveItem != child.Pointer)
+                try
                 {
-                    error = $"Grouped item '{child.Item.Name}' is no longer available in the current house.";
+                    // Use the game's real selection and placement operation. Updating
+                    // the native transform fields alone does not reliably commit the
+                    // furniture movement to the housing placement system.
+                    PlaceObject(structure, child.Pointer, child.Item, true);
+                }
+                catch (Exception ex)
+                {
+                    error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
                     return false;
                 }
-
-                liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
-                liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
-                liveObject->X = child.Item.X;
-                liveObject->Y = child.Item.Y;
-                liveObject->Z = child.Item.Z;
             }
 
             return true;
         }
 
-        private void SynchronizeGroupedChildrenAfterPlacement(IntPtr placedObjectPointer)
+        private void SynchronizeGroupedChildrenAfterPlacement(IntPtr placedItemPointer)
         {
-            if (placedObjectPointer == IntPtr.Zero || plugin.Config?.HousingItemList == null)
+            if (placedItemPointer == IntPtr.Zero || plugin.Config?.HousingItemList == null)
                 return;
 
+            var structure = GetStructure();
             var manager = GetManager(GetModule());
-            if (manager == null)
+            if (structure == null || manager == null)
                 return;
 
+            // The placement hook receives the HousingItemStruct pointer, not the
+            // enclosing HousingGameObject pointer.
             var placedObjects = GetObjects(manager)
-                .Where(x => x.Pointer == placedObjectPointer)
+                .Where(x => x.ItemPointer == placedItemPointer)
                 .ToList();
             if (placedObjects.Count != 1)
                 return;
@@ -308,10 +319,18 @@ namespace HousingPos
                     .Where(x => x.FurnitureKey == group.FurnitureKey)
                     .ToList();
                 if (!TryFindLayoutMatchWithDyePriority(group, plugin.Config.HousingItemList, candidates, out var masterMatch, out _)
-                    || masterMatch.Pointer != placedObjectPointer)
+                    || masterMatch.ItemPointer != placedItemPointer)
                     continue;
 
-                var liveMaster = (HousingGameObject*)placedObjectPointer;
+                // Resolve children before recalculating their positions. Their previous
+                // coordinates are needed to identify the correct physical duplicates.
+                if (!TryResolveGroupedChildren(group, plugin.Config.HousingItemList, manager, placedItemPointer, out var children, out var error))
+                {
+                    HousingPos.PluginLog.Warning($"HousingPos Renewed: could not resolve grouped children after master placement: {error}");
+                    return;
+                }
+
+                var liveMaster = (HousingGameObject*)placed.Pointer;
                 if (liveMaster == null || liveMaster->Item == null)
                     return;
 
@@ -324,8 +343,7 @@ namespace HousingPos
                 while (group.Rotate < -Math.PI) group.Rotate += (float)(Math.PI * 2);
 
                 group.ReCalcChildrenPos();
-                if (!TryResolveGroupedChildren(group, plugin.Config.HousingItemList, manager, out var children, out var error)
-                    || !ApplyGroupedChildTransforms(manager, children, out error))
+                if (!ApplyGroupedChildTransforms(structure, manager, children, out error))
                     HousingPos.PluginLog.Warning($"HousingPos Renewed: grouped children were not fully synchronized after master placement: {error}");
                 return;
             }
@@ -395,13 +413,12 @@ namespace HousingPos
                     return false;
                 }
 
-                // Recalculate group members from the master before resolving their
-                // physical counterparts. Ungrouped Set follows the original path.
+                // Resolve children against their existing positions before recalculating
+                // the group. This preserves the identity of duplicate furniture pieces.
+                if (!TryResolveGroupedChildren(item, layout, manager, match.ItemPointer, out var groupedChildren, out error))
+                    return false;
                 if (item.children != null && item.children.Count > 0)
                     item.ReCalcChildrenPos();
-
-                if (!TryResolveGroupedChildren(item, layout, manager, out var groupedChildren, out error))
-                    return false;
 
                 var previousFlags = CapturePlacementFlags();
                 var restoreFlags = HasPlaceAnywhereFlags;
@@ -409,7 +426,7 @@ namespace HousingPos
                 {
                     SetPlaceAnywhere(true);
                     PlaceObject(structure, match.ItemPointer, item, true);
-                    if (!ApplyGroupedChildTransforms(manager, groupedChildren, out error))
+                    if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, out error))
                         return false;
                     selectedTransformItemPointer = match.ItemPointer;
                     selectedTransformFurnitureKey = item.FurnitureKey;
@@ -639,12 +656,12 @@ namespace HousingPos
                 // interaction repeatedly and can make slider movement click through
                 // into the game world. The object and its native item transform are
                 // both updated so the visible furniture follows the controls in real time.
-                // Resolve all group members before applying any native transform.
-                // A standalone item has no children and retains the original path.
+                // Resolve children before recalculating their layout positions so
+                // repeated furniture identities retain their correct native pointers.
+                if (!TryResolveGroupedChildren(item, layout, manager, selectedTransformItemPointer, out var groupedChildren, out error))
+                    return false;
                 if (item.children != null && item.children.Count > 0)
                     item.ReCalcChildrenPos();
-                if (!TryResolveGroupedChildren(item, layout, manager, out var groupedChildren, out error))
-                    return false;
 
                 var liveObject = (HousingGameObject*)liveMatches[0].Pointer;
                 HousingItemStruct* liveItem = liveObject == null ? null : liveObject->Item;
@@ -663,7 +680,7 @@ namespace HousingPos
                 liveObject->Y = item.Y;
                 liveObject->Z = item.Z;
 
-                if (!ApplyGroupedChildTransforms(manager, groupedChildren, out error))
+                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, out error))
                     return false;
 
                 return true;
