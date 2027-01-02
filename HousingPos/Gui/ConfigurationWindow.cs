@@ -356,8 +356,10 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Button("Read from House"))
             {
+                string readError = null;
+                var houseItems = new List<HousingItem>();
                 if (Plugin.NativePlacement == null ||
-                    !Plugin.NativePlacement.TryReadHouse(out var houseItems, out var readError))
+                    !Plugin.NativePlacement.TryReadHouse(out houseItems, out readError))
                 {
                     Plugin.LogError(readError ?? "Native housing access is unavailable.");
                 }
