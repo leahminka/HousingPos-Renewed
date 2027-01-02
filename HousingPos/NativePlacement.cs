@@ -34,6 +34,7 @@ namespace HousingPos
         private bool placeAnywhereWasChanged;
         private IntPtr selectedTransformItemPointer = IntPtr.Zero;
         private uint selectedTransformFurnitureKey = 0;
+        private HousingItem selectedTransformLayoutItem;
         private int total, completed, placed, unmatched, failed;
         private bool disposed;
 
@@ -310,43 +311,57 @@ namespace HousingPos
                 return;
 
             var placed = placedObjects[0];
-            foreach (var group in plugin.Config.HousingItemList.Where(x => x != null && x.children != null && x.children.Count > 0))
+            // Prefer the layout entry captured when the game selected this exact
+            // native item. Its old coordinates are no longer useful after placement.
+            var group = selectedTransformItemPointer == placedItemPointer
+                ? selectedTransformLayoutItem
+                : null;
+
+            if (group == null || group.children == null || group.children.Count == 0)
             {
-                if (group.FurnitureKey != placed.FurnitureKey)
-                    continue;
-
-                var candidates = GetObjects(manager)
-                    .Where(x => x.FurnitureKey == group.FurnitureKey)
-                    .ToList();
-                if (!TryFindLayoutMatchWithDyePriority(group, plugin.Config.HousingItemList, candidates, out var masterMatch, out _)
-                    || masterMatch.ItemPointer != placedItemPointer)
-                    continue;
-
-                // Resolve children before recalculating their positions. Their previous
-                // coordinates are needed to identify the correct physical duplicates.
-                if (!TryResolveGroupedChildren(group, plugin.Config.HousingItemList, manager, placedItemPointer, out var children, out var error))
+                group = null;
+                foreach (var candidateGroup in plugin.Config.HousingItemList.Where(x => x != null && x.children != null && x.children.Count > 0))
                 {
-                    HousingPos.PluginLog.Warning($"HousingPos Renewed: could not resolve grouped children after master placement: {error}");
-                    return;
+                    if (candidateGroup.FurnitureKey != placed.FurnitureKey)
+                        continue;
+                    var candidates = GetObjects(manager)
+                        .Where(x => x.FurnitureKey == candidateGroup.FurnitureKey)
+                        .ToList();
+                    if (TryFindLayoutMatchWithDyePriority(candidateGroup, plugin.Config.HousingItemList, candidates, out var masterMatch, out _)
+                        && masterMatch.ItemPointer == placedItemPointer)
+                    {
+                        group = candidateGroup;
+                        break;
+                    }
                 }
+            }
 
-                var liveMaster = (HousingGameObject*)placed.Pointer;
-                if (liveMaster == null || liveMaster->Item == null)
-                    return;
+            if (group == null || group.children == null || group.children.Count == 0)
+                return;
 
-                group.X = liveMaster->X;
-                group.Y = liveMaster->Y;
-                group.Z = liveMaster->Z;
-                var rotation = liveMaster->Item->Rotation;
-                group.Rotate = (float)(2.0 * Math.Atan2(rotation.Y, rotation.W));
-                while (group.Rotate > Math.PI) group.Rotate -= (float)(Math.PI * 2);
-                while (group.Rotate < -Math.PI) group.Rotate += (float)(Math.PI * 2);
-
-                group.ReCalcChildrenPos();
-                if (!ApplyGroupedChildTransforms(structure, manager, children, out error))
-                    HousingPos.PluginLog.Warning($"HousingPos Renewed: grouped children were not fully synchronized after master placement: {error}");
+            // Resolve children before recalculating their positions. Their previous
+            // coordinates are needed to identify the correct physical duplicates.
+            if (!TryResolveGroupedChildren(group, plugin.Config.HousingItemList, manager, placedItemPointer, out var children, out var error))
+            {
+                HousingPos.PluginLog.Warning($"HousingPos Renewed: could not resolve grouped children after master placement: {error}");
                 return;
             }
+
+            var liveMaster = (HousingGameObject*)placed.Pointer;
+            if (liveMaster == null || liveMaster->Item == null)
+                return;
+
+            group.X = liveMaster->X;
+            group.Y = liveMaster->Y;
+            group.Z = liveMaster->Z;
+            var rotation = liveMaster->Item->Rotation;
+            group.Rotate = (float)(2.0 * Math.Atan2(rotation.Y, rotation.W));
+            while (group.Rotate > Math.PI) group.Rotate -= (float)(Math.PI * 2);
+            while (group.Rotate < -Math.PI) group.Rotate += (float)(Math.PI * 2);
+
+            group.ReCalcChildrenPos();
+            if (!ApplyGroupedChildTransforms(structure, manager, children, out error))
+                HousingPos.PluginLog.Warning($"HousingPos Renewed: grouped children were not fully synchronized after master placement: {error}");
         }
 
         public bool TrySetSelected(HousingItem item, out string error) => TrySetLayoutItem(item, out error);
@@ -377,6 +392,7 @@ namespace HousingPos
                 // A new individual Set attempt replaces the previously tracked object.
                 selectedTransformItemPointer = IntPtr.Zero;
                 selectedTransformFurnitureKey = 0;
+                selectedTransformLayoutItem = null;
 
                 var candidates = GetObjects(manager).Where(x => x.FurnitureKey == item.FurnitureKey).ToList();
                 if (candidates.Count == 0)
@@ -430,6 +446,7 @@ namespace HousingPos
                         return false;
                     selectedTransformItemPointer = match.ItemPointer;
                     selectedTransformFurnitureKey = item.FurnitureKey;
+                    selectedTransformLayoutItem = item;
                 }
                 finally
                 {
@@ -583,6 +600,7 @@ namespace HousingPos
                             selectedItemPointer = activePointer;
                             selectedTransformItemPointer = activePointer;
                             selectedTransformFurnitureKey = activeObject.FurnitureKey;
+                            selectedTransformLayoutItem = pair.Target;
                             return true;
                         }
 
@@ -740,6 +758,7 @@ namespace HousingPos
 
             selectedTransformItemPointer = match.ItemPointer;
             selectedTransformFurnitureKey = item.FurnitureKey;
+            selectedTransformLayoutItem = item;
             return true;
         }
 
