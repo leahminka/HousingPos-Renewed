@@ -181,7 +181,7 @@ namespace HousingPos
                 while (liveDragGroup.Rotate < -Math.PI) liveDragGroup.Rotate += (float)(Math.PI * 2);
 
                 liveDragGroup.ReCalcChildrenPos();
-                if (!ApplyGroupedChildTransforms(structure, manager, liveDragChildren, false, out var applyError))
+                if (!ApplyGroupedChildTransforms(structure, manager, liveDragChildren, true, out var applyError))
                     HousingPos.PluginLog.Warning($"HousingPos Renewed: live grouped dragging paused: {applyError}");
 
                 lastLiveDragPosition = position;
@@ -460,19 +460,21 @@ namespace HousingPos
             HousingStructure* structure,
             HousingObjectManager* manager,
             List<(HousingItem Item, IntPtr Pointer)> children,
-            bool commitPlacement,
+            bool invokePlacement,
             out string error)
         {
             error = null;
             var previousFlags = CapturePlacementFlags();
-            var restoreFlags = commitPlacement && HasPlaceAnywhereFlags;
+            var restoreFlags = invokePlacement && HasPlaceAnywhereFlags;
             var liveObjects = GetObjects(manager);
             try
             {
                 // Keep the group's relative placement consistent with Set, including
                 // wall-mounted and table-top members that need the placement overrides.
-                // Live transform updates do not invoke placement hooks or change these flags.
-                if (commitPlacement)
+                // The native placement callback must run during live edits as well as
+                // final commits; direct memory writes alone leave the game's placement
+                // state stale until the child is selected or committed later.
+                if (invokePlacement)
                     SetPlaceAnywhere(true);
                 foreach (var child in children)
                 {
@@ -493,17 +495,16 @@ namespace HousingPos
                         return false;
                     }
 
-                    // Write the child transform directly in both live and commit paths.
-                    // For a final commit, invoke the native placement operation for the
-                    // child pointer without selecting it; selecting children here changes
-                    // ActiveItem away from the master and can make the master snap back.
+                    // Write the child transform, then commit it through the native
+                    // placement callback immediately. Pass the child's pointer directly:
+                    // selecting it would move ActiveItem away from the master.
                     liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
                     liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
                     liveObject->X = child.Item.X;
                     liveObject->Y = child.Item.Y;
                     liveObject->Z = child.Item.Z;
 
-                    if (commitPlacement)
+                    if (invokePlacement)
                     {
                         try
                         {
@@ -932,7 +933,7 @@ namespace HousingPos
                 liveObject->Y = item.Y;
                 liveObject->Z = item.Z;
 
-                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, false, out error))
+                if (!ApplyGroupedChildTransforms(structure, manager, groupedChildren, true, out error))
                     return false;
 
                 return true;
