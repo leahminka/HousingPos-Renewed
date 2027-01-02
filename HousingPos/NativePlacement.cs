@@ -196,6 +196,11 @@ namespace HousingPos
                 while (liveDragGroup.Rotate > Math.PI) liveDragGroup.Rotate -= (float)(Math.PI * 2);
                 while (liveDragGroup.Rotate < -Math.PI) liveDragGroup.Rotate += (float)(Math.PI * 2);
 
+                // If a nested child is moved directly in-game, retain its new offset
+                // from its parent so later movement of the ancestor keeps the assembly connected.
+                if (TryFindParent(plugin.Config.HousingItemList, liveDragGroup, out var layoutParent))
+                    liveDragGroup.CalcRelativeTo(layoutParent);
+
                 liveDragGroup.ReCalcChildrenPos();
                 if (!ApplyGroupedChildTransforms(structure, manager, liveDragChildren, true, out var applyError))
                     HousingPos.PluginLog.Warning($"HousingPos Renewed: live grouped dragging paused: {applyError}");
@@ -208,6 +213,24 @@ namespace HousingPos
                 HousingPos.PluginLog.Warning(ex, "HousingPos Renewed: live grouped drag synchronization failed.");
                 ResetLiveDragTracking();
             }
+        }
+
+        private static bool TryFindParent(IEnumerable<HousingItem> roots, HousingItem child, out HousingItem parent)
+        {
+            foreach (var candidate in roots ?? Enumerable.Empty<HousingItem>())
+            {
+                if (candidate?.children == null) continue;
+                if (candidate.children.Any(item => ReferenceEquals(item, child)))
+                {
+                    parent = candidate;
+                    return true;
+                }
+                if (TryFindParent(candidate.children, child, out parent))
+                    return true;
+            }
+
+            parent = null!;
+            return false;
         }
 
         private void ResetLiveDragTracking()
@@ -524,14 +547,23 @@ namespace HousingPos
 
                     if (invokePlacement)
                     {
+                        // The housing placement callback operates on the active item.
+                        // Temporarily target this child while committing its transform,
+                        // then restore the master/drag selection before returning.
+                        var previousActiveItem = structure->ActiveItem;
                         try
                         {
+                            structure->ActiveItem = liveItem;
                             placeHook.Original((IntPtr)structure, child.Pointer);
                         }
                         catch (Exception ex)
                         {
                             error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
                             return false;
+                        }
+                        finally
+                        {
+                            structure->ActiveItem = previousActiveItem;
                         }
                     }
                 }
@@ -809,8 +841,9 @@ namespace HousingPos
                 if (activeMatches.Count != 1) return false;
 
                 var activeObject = activeMatches[0];
-                var pendingTargets = layout
-                    .Where(x => x != null && x.FurnitureKey == activeObject.FurnitureKey)
+                // Include nested group members as valid in-game transform masters.
+                var pendingTargets = Flatten(layout)
+                    .Where(x => x.FurnitureKey == activeObject.FurnitureKey)
                     .Distinct()
                     .ToList();
                 if (pendingTargets.Count == 0) return false;
