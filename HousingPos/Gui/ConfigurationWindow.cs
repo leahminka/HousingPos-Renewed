@@ -1075,6 +1075,54 @@ namespace HousingPos.Gui
                 NormalizeHousingItemChildren(child);
         }
 
+        private static bool NameMatches(HousingItem item, string query)
+        {
+            return !string.IsNullOrWhiteSpace(query) &&
+                (item?.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private static bool HasMatchingGroupedDescendant(HousingItem parent, string query)
+        {
+            if (parent?.children == null || string.IsNullOrWhiteSpace(query)) return false;
+            foreach (var child in parent.children)
+            {
+                if (NameMatches(child, query) || HasMatchingGroupedDescendant(child, query))
+                    return true;
+            }
+            return false;
+        }
+
+        private void DrawAllGroupedChildren(int rootIndex, HousingItem parent, string query, int depth, ref int childRowIndex)
+        {
+            if (parent?.children == null) return;
+
+            foreach (var child in parent.children)
+            {
+                if (!string.IsNullOrWhiteSpace(query) &&
+                    !NameMatches(child, query) &&
+                    !HasMatchingGroupedDescendant(child, query))
+                    continue;
+
+                var item = HousingPos.Data.GetExcelSheet<Item>().GetRow(child.ItemKey);
+                float extraIndent = Math.Max(0, depth - 1) * 12f * ImGuiHelpers.GlobalScale;
+                if (extraIndent > 0)
+                    ImGui.Indent(extraIndent);
+                if (item.RowId != 0)
+                {
+                    DrawIcon(item.Value.Icon, new Vector2(20, 20));
+                    ImGui.SameLine();
+                }
+                ImGui.Text(child.Name ?? string.Empty);
+                if (extraIndent > 0)
+                    ImGui.Unindent(extraIndent);
+                ImGui.NextColumn();
+                DrawRow(rootIndex, child, childRowIndex++);
+
+                if (child.children != null && child.children.Count > 0)
+                    DrawAllGroupedChildren(rootIndex, child, query, depth + 1, ref childRowIndex);
+            }
+        }
+
         private void DrawItemList()
         {
             if (Config.HousingItemList != null)
@@ -1162,9 +1210,8 @@ namespace HousingPos.Gui
             var visibleFurniture = Config.HousingItemList
                 .Select((item, index) => new { Item = item, Index = index })
                 .Where(entry => string.IsNullOrWhiteSpace(furnitureQuery)
-                    || (entry.Item.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0
-                    || (entry.Item.children != null && entry.Item.children.Any(child =>
-                        (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0)))
+                    || NameMatches(entry.Item, furnitureQuery)
+                    || HasMatchingGroupedDescendant(entry.Item, furnitureQuery))
                 .ToList();
 
             foreach (var entry in visibleFurniture)
@@ -1204,9 +1251,7 @@ namespace HousingPos.Gui
                         DrawIcon(item.Value.Icon, new Vector2(20, 20));
                         ImGui.SameLine();
                     }
-                    bool hasMatchingChild = !string.IsNullOrWhiteSpace(furnitureQuery)
-                        && housingItem.children.Any(child =>
-                            (child.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0);
+                    bool hasMatchingChild = HasMatchingGroupedDescendant(housingItem, furnitureQuery);
                     if (hasMatchingChild)
                         ImGui.SetNextItemOpen(true, ImGuiCond.Always);
                     bool open1 = ImGui.TreeNodeEx($"{displayName}##HousingGroup_{i}", ImGuiTreeNodeFlags.SpanAvailWidth);
@@ -1214,23 +1259,8 @@ namespace HousingPos.Gui
                     DrawRow(i, housingItem);
                     if (open1)
                     {
-                        for (int j = 0; j < housingItem.children.Count; j++)
-                        {
-                            var childItem = housingItem.children[j];
-                            if (!string.IsNullOrWhiteSpace(furnitureQuery)
-                                && (childItem.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) < 0)
-                                continue;
-                            displayName = childItem.Name;
-                            item = HousingPos.Data.GetExcelSheet<Item>().GetRow(childItem.ItemKey);
-                            if (item != null)
-                            {
-                                DrawIcon(item.Value.Icon, new Vector2(20, 20));
-                                ImGui.SameLine();
-                            }
-                            ImGui.Text(displayName);
-                            ImGui.NextColumn();
-                            DrawRow(i, childItem, j);
-                        }
+                        int childRowIndex = 0;
+                        DrawAllGroupedChildren(i, housingItem, furnitureQuery, 1, ref childRowIndex);
                         ImGui.TreePop();
                     }
                 }

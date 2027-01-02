@@ -510,13 +510,9 @@ namespace HousingPos
             var liveObjects = GetObjects(manager);
             try
             {
-                // Keep the group's relative placement consistent with Set, including
-                // wall-mounted and table-top members that need the placement overrides.
-                // The native placement callback must run during live edits as well as
-                // final commits; direct memory writes alone leave the game's placement
-                // state stale until the child is selected or committed later.
                 if (invokePlacement)
                     SetPlaceAnywhere(true);
+
                 foreach (var child in children)
                 {
                     var liveMatches = liveObjects
@@ -536,36 +532,56 @@ namespace HousingPos
                         return false;
                     }
 
-                    // Write the child transform, then commit it through the native
-                    // placement callback immediately. Pass the child's pointer directly:
-                    // selecting it would move ActiveItem away from the master.
-                    liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
-                    liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
-                    liveObject->X = child.Item.X;
-                    liveObject->Y = child.Item.Y;
-                    liveObject->Z = child.Item.Z;
-
-                    if (invokePlacement)
+                    var restoreItemPointer = structure->ActiveItem == null
+                        ? selectedTransformItemPointer
+                        : (IntPtr)structure->ActiveItem;
+                    bool childPlaced = false;
+                    try
                     {
-                        // The housing placement callback operates on the active item.
-                        // Temporarily target this child while committing its transform,
-                        // then restore the master/drag selection before returning.
-                        var previousActiveItem = structure->ActiveItem;
-                        try
+                        // Use the game's normal selection and placement sequence for a
+                        // final commit. Swapping ActiveItem alone leaves other native
+                        // selection state untouched and can commit against stale state.
+                        if (invokePlacement)
                         {
-                            structure->ActiveItem = liveItem;
+                            selectHook.Original((IntPtr)structure, child.Pointer);
+                            if (structure->ActiveItem == null || (IntPtr)structure->ActiveItem != child.Pointer)
+                                throw new InvalidOperationException("The game did not activate the grouped child.");
+                        }
+
+                        liveItem->Position = new Vector3(child.Item.X, child.Item.Y, child.Item.Z);
+                        liveItem->Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, child.Item.Rotate);
+                        liveObject->X = child.Item.X;
+                        liveObject->Y = child.Item.Y;
+                        liveObject->Z = child.Item.Z;
+
+                        if (invokePlacement)
                             placeHook.Original((IntPtr)structure, child.Pointer);
-                        }
-                        catch (Exception ex)
+
+                        childPlaced = true;
+                    }
+                    catch (Exception ex)
+                    {
+                        error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
+                    }
+                    finally
+                    {
+                        if (invokePlacement && restoreItemPointer != IntPtr.Zero &&
+                            (structure->ActiveItem == null || (IntPtr)structure->ActiveItem != restoreItemPointer))
                         {
-                            error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
-                            return false;
-                        }
-                        finally
-                        {
-                            structure->ActiveItem = previousActiveItem;
+                            try
+                            {
+                                selectHook.Original((IntPtr)structure, restoreItemPointer);
+                            }
+                            catch (Exception ex)
+                            {
+                                error ??= $"Could not restore the selected furniture after placing '{child.Item.Name}': {ex.Message}";
+                                childPlaced = false;
+                            }
                         }
                     }
+
+                    if (!childPlaced)
+                        return false;
                 }
 
                 return true;
@@ -756,64 +772,146 @@ namespace HousingPos
         {
             match = default;
             error = null;
-
-            // Build a one-to-one assignment across all layout entries with this exact
-            // furniture identity. This prevents successive individual Set clicks from
-            // reusing the same physical object.
-            var pendingTargets = Flatten(layout)
-                .Where(x => x.FurnitureKey == selected.FurnitureKey)
+            var targets = Flatten(layout)
+                .Where(item => item.FurnitureKey == selected.FurnitureKey)
                 .Distinct()
                 .ToList();
-            if (!pendingTargets.Any(x => ReferenceEquals(x, selected)))
-                pendingTargets.Add(selected);
+            if (!targets.Any(item => ReferenceEquals(item, selected)))
+                targets.Add(selected);
 
-            var pendingObjects = candidates.ToList();
-
-            // First consume exact-dye pairs, choosing the closest current transforms.
-            // Only after all available exact-dye pairs are assigned do we fall back to
-            // any remaining object with the same furniture identity, regardless of dye.
-            foreach (var exactDyeOnly in new[] { true, false })
+            if (candidates == null || candidates.Count == 0)
             {
-                var pairs = pendingTargets
-                    .SelectMany(target => pendingObjects
-                        .Where(obj => !exactDyeOnly || obj.Stain == target.Stain)
-                        .Select(obj => new
-                        {
-                            Target = target,
-                            Object = obj,
-                            Distance = DistanceSquared(obj, target)
-                        }))
-                    .OrderBy(pair => pair.Distance)
-                    .ToList();
+                error = "Could not find an available matching furniture object for this layout entry.";
+                return false;
+            }
 
-                foreach (var pair in pairs)
+            int selectedIndex = targets.FindIndex(item => ReferenceEquals(item, selected));
+            int size = Math.Max(targets.Count, candidates.Count);
+            const double dyeMismatchPenalty = 100000000.0;
+            const double missingObjectPenalty = 1000000000000.0;
+            var costs = new double[size, size];
+
+            for (int row = 0; row < size; row++)
+            {
+                for (int column = 0; column < size; column++)
                 {
-                    if (!pendingTargets.Any(x => ReferenceEquals(x, pair.Target)) ||
-                        !pendingObjects.Any(x => x.Pointer == pair.Object.Pointer))
-                        continue;
-
-                    if (ReferenceEquals(pair.Target, selected))
+                    if (row >= targets.Count)
                     {
-                        var equallyClose = pendingObjects.Count(obj =>
-                            (!exactDyeOnly || obj.Stain == selected.Stain) &&
-                            Math.Abs(DistanceSquared(obj, selected) - pair.Distance) <= 0.0001f);
-                        if (equallyClose > 1)
-                        {
-                            error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
-                            return false;
-                        }
-
-                        match = pair.Object;
-                        return true;
+                        costs[row, column] = 0.0;
+                        continue;
                     }
 
-                    pendingTargets.RemoveAll(x => ReferenceEquals(x, pair.Target));
-                    pendingObjects.RemoveAll(x => x.Pointer == pair.Object.Pointer);
+                    if (column >= candidates.Count)
+                    {
+                        costs[row, column] = missingObjectPenalty;
+                        continue;
+                    }
+
+                    var target = targets[row];
+                    var candidate = candidates[column];
+                    double distance = DistanceSquared(candidate, target);
+                    costs[row, column] = distance + (candidate.Stain == target.Stain ? 0.0 : dyeMismatchPenalty);
                 }
             }
 
-            error = "Could not find an available matching furniture object for this layout entry.";
-            return false;
+            var assignment = FindMinimumCostAssignment(costs, size);
+            int selectedCandidateIndex = selectedIndex >= 0 ? assignment[selectedIndex] : -1;
+            if (selectedCandidateIndex < 0 || selectedCandidateIndex >= candidates.Count)
+            {
+                error = $"Could not uniquely resolve grouped item '{selected.Name}' in the current house.";
+                return false;
+            }
+
+            var selectedCandidate = candidates[selectedCandidateIndex];
+            bool hasExactDyeCandidate = candidates.Any(candidate => candidate.Stain == selected.Stain);
+            double selectedDistance = DistanceSquared(selectedCandidate, selected);
+            int equallyCloseCandidates = candidates.Count(candidate =>
+                (!hasExactDyeCandidate || candidate.Stain == selected.Stain) &&
+                Math.Abs(DistanceSquared(candidate, selected) - selectedDistance) <= 0.0001f);
+            if (equallyCloseCandidates > 1)
+            {
+                error = "Multiple matching furniture objects are equally close to this layout entry. Nothing was changed.";
+                return false;
+            }
+
+            match = selectedCandidate;
+            return true;
+        }
+
+        private static int[] FindMinimumCostAssignment(double[,] costs, int size)
+        {
+            var rowPotential = new double[size + 1];
+            var columnPotential = new double[size + 1];
+            var matchedRow = new int[size + 1];
+            var previousColumn = new int[size + 1];
+
+            for (int row = 1; row <= size; row++)
+            {
+                matchedRow[0] = row;
+                int currentColumn = 0;
+                var minimumReducedCost = Enumerable.Repeat(double.PositiveInfinity, size + 1).ToArray();
+                var usedColumn = new bool[size + 1];
+
+                do
+                {
+                    usedColumn[currentColumn] = true;
+                    int currentRow = matchedRow[currentColumn];
+                    double delta = double.PositiveInfinity;
+                    int nextColumn = 0;
+
+                    for (int column = 1; column <= size; column++)
+                    {
+                        if (usedColumn[column]) continue;
+
+                        double reducedCost = costs[currentRow - 1, column - 1] -
+                            rowPotential[currentRow] - columnPotential[column];
+                        if (reducedCost < minimumReducedCost[column])
+                        {
+                            minimumReducedCost[column] = reducedCost;
+                            previousColumn[column] = currentColumn;
+                        }
+
+                        if (minimumReducedCost[column] < delta)
+                        {
+                            delta = minimumReducedCost[column];
+                            nextColumn = column;
+                        }
+                    }
+
+                    for (int column = 0; column <= size; column++)
+                    {
+                        if (usedColumn[column])
+                        {
+                            rowPotential[matchedRow[column]] += delta;
+                            columnPotential[column] -= delta;
+                        }
+                        else
+                        {
+                            minimumReducedCost[column] -= delta;
+                        }
+                    }
+
+                    currentColumn = nextColumn;
+                }
+                while (matchedRow[currentColumn] != 0);
+
+                do
+                {
+                    int nextColumn = previousColumn[currentColumn];
+                    matchedRow[currentColumn] = matchedRow[nextColumn];
+                    currentColumn = nextColumn;
+                }
+                while (currentColumn != 0);
+            }
+
+            var assignment = Enumerable.Repeat(-1, size).ToArray();
+            for (int column = 1; column <= size; column++)
+            {
+                if (matchedRow[column] != 0)
+                    assignment[matchedRow[column] - 1] = column - 1;
+            }
+
+            return assignment;
         }
 
         // Resolve the exact furniture object currently selected by the game's housing UI
