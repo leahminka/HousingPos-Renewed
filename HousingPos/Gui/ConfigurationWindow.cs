@@ -1109,7 +1109,7 @@ namespace HousingPos.Gui
                     ImGui.Indent(extraIndent);
                 if (item.RowId != 0)
                 {
-                    DrawIcon(item.Value.Icon, new Vector2(20, 20));
+                    DrawIcon(item.Icon, new Vector2(20, 20));
                     ImGui.SameLine();
                 }
                 ImGui.Text(child.Name ?? string.Empty);
