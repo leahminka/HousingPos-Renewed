@@ -267,12 +267,14 @@ namespace HousingPos
         {
             error = null;
             var previousFlags = CapturePlacementFlags();
-            var restoreFlags = HasPlaceAnywhereFlags;
+            var restoreFlags = commitPlacement && HasPlaceAnywhereFlags;
             try
             {
                 // Keep the group's relative placement consistent with Set, including
                 // wall-mounted and table-top members that need the placement overrides.
-                SetPlaceAnywhere(true);
+                // Live transform updates do not invoke placement hooks or change these flags.
+                if (commitPlacement)
+                    SetPlaceAnywhere(true);
                 foreach (var child in children)
                 {
                     var liveMatches = GetObjects(manager)
