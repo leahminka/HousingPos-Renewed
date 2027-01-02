@@ -12,7 +12,6 @@ A re-imagining of [Bluefissure's HousingPos](https://github.com/Bluefissure/Hous
 - Export layouts as MakePlace-compatible JSON files.
 - Preview layouts inside your own house in real time before making permanent changes.
 - Place individual furniture pieces or use **Set All** to apply a saved layout.
-- Group furniture and keep child-item positions relative to the group.
 - Search furniture, adjust positions and rotation, and draw furniture markers on screen.
 - Build a housing material list using your inventory, with recipe details and optional Artisan integration.
 

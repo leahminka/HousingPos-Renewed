@@ -290,13 +290,6 @@ namespace HousingPos.Gui
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
                 {
                     var selectedItem = Config.HousingItemList[Config.SelectedItemIndex];
-                    string commitError = null;
-                    if (Plugin.NativePlacement != null &&
-                        !Plugin.NativePlacement.TryCommitGroupedChildren(selectedItem, Config.HousingItemList, out commitError) &&
-                        !string.Equals(commitError, "Enter Rotate Furniture mode before adjusting furniture.", StringComparison.Ordinal))
-                    {
-                        Plugin.LogError(commitError ?? "Could not finish placing grouped furniture.");
-                    }
                 }
 
                 Config.Save();
@@ -367,8 +360,6 @@ namespace HousingPos.Gui
                 {
                     Config.HousingItemList = houseItems;
                     Config.SelectedItemIndex = -1;
-                    Config.GroupingList.Clear();
-                    Config.Grouping = false;
                     Config.HiddenScreenItemHistory.Clear();
                     Config.LocationId = (int)HousingPos.ClientState.TerritoryType;
                     lastGameSelectedTransformItemPointer = IntPtr.Zero;
@@ -377,7 +368,7 @@ namespace HousingPos.Gui
                 }
             }
             ImGui.SameLine();
-            if (!Config.Grouping && ImGui.Button(_localizer.Localize("Sort")))
+            if (ImGui.Button(_localizer.Localize("Sort")))
             {
                 Config.SelectedItemIndex = -1;
                 Config.HousingItemList.Sort((x, y) => {
@@ -521,42 +512,6 @@ namespace HousingPos.Gui
             ImGui.SameLine();
             if (ImGui.Button("Artisan Import")) ImportCraftingListToArtisan();
             ImGui.SameLine(ImGui.GetColumnWidth() - (72 * ImGuiHelpers.GlobalScale)); // Keep a visible gap after Artisan Import.
-            if (ImGui.Button(_localizer.Localize(Config.Grouping ? "Grouping" : "Group"))) 
-            {
-                if (Config.Grouping)
-                {
-                    var selectedIndices = Config.GroupingList
-                        .Where(index => index >= 0 && index < Config.HousingItemList.Count)
-                        .Distinct()
-                        .ToList();
-                    if (selectedIndices.Count > 1)
-                    {
-                        int baseIndex = selectedIndices[0];
-                        var baseItem = Config.HousingItemList[baseIndex];
-                        var childrenList = selectedIndices.Skip(1).OrderByDescending(index => index).ToList();
-                        foreach (var index in childrenList)
-                        {
-                            if (index == baseIndex) continue;
-                            var housingItem = Config.HousingItemList[index];
-                            if (housingItem == null) continue;
-                            housingItem.CalcRelativeTo(baseItem);
-                            baseItem.children.Add(housingItem);
-                            Config.HousingItemList.RemoveAt(index);
-                        }
-                    }
-                    Config.GroupingList.Clear();
-                    Config.Grouping = false;
-                }
-                else
-                {
-                    Config.GroupingList.Clear();
-                    Config.Grouping = true;
-                }
-                Config.Save();
-            }
-            if (Config.ShowTooltips && ImGui.IsItemHovered())
-                ImGui.SetTooltip("Group lets you combine selected furniture into one parent item. Click Group, select the parent furniture first, then select the furniture to attach as children. Click Grouping again to finish. The child furniture keeps its position relative to the parent, so moving the parent moves the whole group.");
-
         }
         private void ImportCraftingListToArtisan()
         {
@@ -1007,7 +962,7 @@ namespace HousingPos.Gui
             return changed;
         }
 
-        private void DrawRow(int i, HousingItem housingItem, int childIndex = -1)
+        private void DrawRow(int i, HousingItem housingItem)
         {
             ImGui.Text($"{housingItem.X:N3}"); ImGui.NextColumn();
             ImGui.Text($"{housingItem.Y:N3}"); ImGui.NextColumn();
@@ -1015,33 +970,10 @@ namespace HousingPos.Gui
             ImGui.Text($"{housingItem.Rotate:N3}"); ImGui.NextColumn();
             var colorName = HousingPos.Data.GetExcelSheet<Stain>().GetRow(housingItem.Stain).Name;
             ImGui.Text($"{colorName}"); ImGui.NextColumn();
-            string uniqueID = childIndex == -1 ? i.ToString() : i.ToString() + "_" + childIndex.ToString();
+            string uniqueID = i.ToString();
             if (ImGui.Button(_localizer.Localize("Set") + "##" + uniqueID))
                 SetFurniture(i, housingItem);
             ImGui.NextColumn();
-            if (Config.Grouping)
-            {
-                var index = Config.GroupingList.IndexOf(i);
-                var buttonText = housingItem.children.Count == 0 ? (index == -1 ? "Add" : "Del") : "Disband";
-                if (childIndex == -1 && ImGui.Button(_localizer.Localize(buttonText) + "##Group_" + uniqueID))
-                {
-                    if (buttonText == "Add")
-                        Config.GroupingList.Add(i);
-                    else if (buttonText == "Del")
-                        Config.GroupingList.RemoveAt(index);
-                    else if (buttonText == "Disband")
-                    {
-                        for (int j = 0; j < housingItem.children.Count; j++)
-                        {
-                            Config.HousingItemList.Add(housingItem.children[j]);
-                        }
-                        housingItem.children.Clear();
-                        Config.Save();
-                    }
-                }
-                ImGui.NextColumn();
-            }
-
             if (Config.SingleExport)
             {
                 if (ImGui.Button(_localizer.Localize("Export") + "##Single_" + uniqueID))
@@ -1052,82 +984,11 @@ namespace HousingPos.Gui
                     Win32Clipboard.CopyTextToClipboard(str);
                     Plugin.Log(String.Format(_localizer.Localize("Exported {0} items to your clipboard."), tempList.Count));
                 }
-                if(housingItem.children.Count > 0)
-                {
-                    ImGui.SameLine();
-                    if (ImGui.Button(_localizer.Localize("Cloud Upload") + "##Single_" + uniqueID))
-                    {
-                        List<HousingItem> tempList = new List<HousingItem>();
-                        tempList.Add(housingItem);
-                        Config.UploadItems = tempList;
-                        PrepareUpload();
-                        Config.Save();
-                    }
-                }
                 ImGui.NextColumn();
             }
         }
-        private static void NormalizeHousingItemChildren(HousingItem item)
-        {
-            if (item == null) return;
-            item.children ??= new List<HousingItem>();
-            foreach (var child in item.children)
-                NormalizeHousingItemChildren(child);
-        }
-
-        private static bool NameMatches(HousingItem item, string query)
-        {
-            return !string.IsNullOrWhiteSpace(query) &&
-                (item?.Name ?? string.Empty).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
-        }
-
-        private static bool HasMatchingGroupedDescendant(HousingItem parent, string query)
-        {
-            if (parent?.children == null || string.IsNullOrWhiteSpace(query)) return false;
-            foreach (var child in parent.children)
-            {
-                if (NameMatches(child, query) || HasMatchingGroupedDescendant(child, query))
-                    return true;
-            }
-            return false;
-        }
-
-        private void DrawAllGroupedChildren(int rootIndex, HousingItem parent, string query, int depth, ref int childRowIndex)
-        {
-            if (parent?.children == null) return;
-
-            foreach (var child in parent.children)
-            {
-                if (!string.IsNullOrWhiteSpace(query) &&
-                    !NameMatches(child, query) &&
-                    !HasMatchingGroupedDescendant(child, query))
-                    continue;
-
-                var item = HousingPos.Data.GetExcelSheet<Item>().GetRow(child.ItemKey);
-                float extraIndent = Math.Max(0, depth - 1) * 12f * ImGuiHelpers.GlobalScale;
-                if (extraIndent > 0)
-                    ImGui.Indent(extraIndent);
-                if (item.RowId != 0)
-                {
-                    DrawIcon(item.Icon, new Vector2(20, 20));
-                    ImGui.SameLine();
-                }
-                ImGui.Text(child.Name ?? string.Empty);
-                if (extraIndent > 0)
-                    ImGui.Unindent(extraIndent);
-                ImGui.NextColumn();
-                DrawRow(rootIndex, child, childRowIndex++);
-
-                if (child.children != null && child.children.Count > 0)
-                    DrawAllGroupedChildren(rootIndex, child, query, depth + 1, ref childRowIndex);
-            }
-        }
-
         private void DrawItemList()
         {
-            if (Config.HousingItemList != null)
-                foreach (var item in Config.HousingItemList)
-                    NormalizeHousingItemChildren(item);
             if (Plugin.NativePlacement == null || !Plugin.NativePlacement.IsAvailable)
             {
                 ImGui.TextColored(new Vector4(1.0f, 0.65f, 0.2f, 1.0f), "Native placement could not initialize. Check the plugin log.");
@@ -1184,7 +1045,6 @@ namespace HousingPos.Gui
                 int columns = 6;
             columns += 1;
             if (Config.SingleExport) columns += 1;
-            if (Config.Grouping) columns += 1;
             ImGui.Columns(columns, "ItemList", true);
             ImGui.Separator();
             ImGui.Text(_localizer.Localize("Name")); ImGui.NextColumn();
@@ -1197,10 +1057,6 @@ namespace HousingPos.Gui
             if (Config.ShowTooltips && ImGui.IsItemHovered())
                 ImGui.SetTooltip("Click Set to find the matching furniture in the current house and apply this layout entry's position and rotation. Enter Rotate Furniture mode first.");
             ImGui.NextColumn();
-            if (Config.Grouping)
-            {
-                ImGui.Text(_localizer.Localize("Grouping")); ImGui.NextColumn();
-            }
             if (Config.SingleExport)
             {
                 ImGui.Text(_localizer.Localize("Single Export")); ImGui.NextColumn();
@@ -1210,8 +1066,7 @@ namespace HousingPos.Gui
             var visibleFurniture = Config.HousingItemList
                 .Select((item, index) => new { Item = item, Index = index })
                 .Where(entry => string.IsNullOrWhiteSpace(furnitureQuery)
-                    || NameMatches(entry.Item, furnitureQuery)
-                    || HasMatchingGroupedDescendant(entry.Item, furnitureQuery))
+                    || NameMatches(entry.Item, furnitureQuery))
                 .ToList();
 
             foreach (var entry in visibleFurniture)
@@ -1221,50 +1076,15 @@ namespace HousingPos.Gui
                 var displayName = housingItem.Name;
                 if (i == Config.SelectedItemIndex)
                     displayName = '\ue06f' + displayName;
-                if (housingItem.children.Count == 0)
+                Nullable<Item> item = HousingPos.Data.GetExcelSheet<Item>().GetRow(housingItem.ItemKey);
+                if (item != null)
                 {
-                    Nullable<Item> item = HousingPos.Data.GetExcelSheet<Item>().GetRow(housingItem.ItemKey);
-                    if (item != null)
-                    {
-                        DrawIcon(item.Value.Icon, new Vector2(20, 20));
-                        ImGui.SameLine();
-                    }
-                    if (Config.Grouping && Config.GroupingList.IndexOf(i) != -1)
-                    {
-                        if (Config.GroupingList.IndexOf(i) == 0)
-                            ImGui.TextColored(new Vector4(1.0f, 0.0f, 1.0f, 1.0f), displayName);
-                        else
-                            ImGui.TextColored(new Vector4(1.0f, 1.0f, 0.0f, 1.0f), displayName);
-                    }
-                    else
-                    {
-                        ImGui.Text(displayName);
-                    }
-                    ImGui.NextColumn();
-                    DrawRow(i, housingItem);
+                    DrawIcon(item.Value.Icon, new Vector2(20, 20));
+                    ImGui.SameLine();
                 }
-                else
-                {
-                    Nullable<Item> item = HousingPos.Data.GetExcelSheet<Item>().GetRow(housingItem.ItemKey);
-                    if (item != null)
-                    {
-                        DrawIcon(item.Value.Icon, new Vector2(20, 20));
-                        ImGui.SameLine();
-                    }
-                    bool hasMatchingChild = HasMatchingGroupedDescendant(housingItem, furnitureQuery);
-                    if (hasMatchingChild)
-                        ImGui.SetNextItemOpen(true, ImGuiCond.Always);
-                    bool open1 = ImGui.TreeNodeEx($"{displayName}##HousingGroup_{i}", ImGuiTreeNodeFlags.SpanAvailWidth);
-                    ImGui.NextColumn();
-                    DrawRow(i, housingItem);
-                    if (open1)
-                    {
-                        int childRowIndex = 0;
-                        DrawAllGroupedChildren(i, housingItem, furnitureQuery, 1, ref childRowIndex);
-                        ImGui.TreePop();
-                    }
-                }
-
+                ImGui.Text(displayName);
+                ImGui.NextColumn();
+                DrawRow(i, housingItem);
                     ImGui.Separator();
                 }
             }
@@ -1306,17 +1126,7 @@ namespace HousingPos.Gui
                         ImGuiWindowFlags.NoSavedSettings | ImGuiWindowFlags.NoMove |
                         ImGuiWindowFlags.NoFocusOnAppearing | ImGuiWindowFlags.NoNav))
                     {
-                        if (Config.Grouping && Config.GroupingList.IndexOf(i) != -1)
-                        {
-                            if (Config.GroupingList.IndexOf(i) == 0)
-                                ImGui.TextColored(new Vector4(1.0f, 0.0f, 1.0f, 1.0f), displayName);
-                            else
-                                ImGui.TextColored(new Vector4(1.0f, 1.0f, 0.0f, 1.0f), displayName);
-                        }
-                        else
-                        {
-                            ImGui.Text(displayName);
-                        }
+                        ImGui.Text(displayName);
                         ImGui.SameLine();
                         if (ImGui.Button(_localizer.Localize("Set") + "##ScreenItem" + i.ToString()))
                         {
@@ -1331,19 +1141,6 @@ namespace HousingPos.Gui
                             else
                                 Config.HiddenScreenItemHistory.Add(i);
                             Config.Save();
-                        }
-                        ImGui.SameLine();
-                        if (Config.Grouping)
-                        {
-                            var index = Config.GroupingList.IndexOf(i);
-                            if (ImGui.Button(_localizer.Localize(index == -1 ? "Add" : "Del") + "##Group_" + i.ToString()))
-                            {
-                                if (index == -1)
-                                    Config.GroupingList.Add(i);
-                                else
-                                    Config.GroupingList.RemoveAt(index);
-                            }
-                            ImGui.NextColumn();
                         }
                         ImGui.End();
                     }

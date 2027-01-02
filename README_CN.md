@@ -26,13 +26,6 @@ Clear the furniture list before entering the room when you want to capture a fre
 - **Export:** Exports the furniture position preset to the clipboard.
 - **Import:** Imports a furniture position preset from the clipboard.
 
-## Creating and exporting furniture groups
-
-- Click **Group** to enter group-selection mode and add furniture to the group. The first item is the base item; the other items are stored using coordinates relative to it.
-- When selection is complete, toggle group mode off. The selected furniture is attached to the base item's data, and the group can then be exported using **Single Export**.
-- Enable **Single Export** to export an individual furniture item or a group separately.
-- To reposition a group, change the base furniture's X/Y/Z/rotation values. The remaining furniture positions are recalculated relative to the base item. The remaining furniture positions are recalculated relative to the base item.
-
 ## On-screen drawing
 
 Enable **Draw on screen** to display furniture markers. You can set a drawing distance; zero means unlimited distance.
