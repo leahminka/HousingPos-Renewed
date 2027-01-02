@@ -34,7 +34,7 @@ namespace HousingPos
         private bool placeAnywhereWasChanged;
         private IntPtr selectedTransformItemPointer = IntPtr.Zero;
         private uint selectedTransformFurnitureKey = 0;
-        private HousingItem selectedTransformLayoutItem;
+        private HousingItem selectedTransformLayoutItem = null!;
         private int total, completed, placed, unmatched, failed;
         private bool disposed;
 
@@ -225,6 +225,7 @@ namespace HousingPos
             // furniture identities cannot be assigned to the same native object.
             var matchingLayout = layout ?? new List<HousingItem> { parent };
             var usedPointers = new HashSet<IntPtr>();
+            var resolvedItems = new HashSet<HousingItem>();
             if (masterItemPointer != IntPtr.Zero)
                 usedPointers.Add(masterItemPointer);
 
@@ -237,8 +238,7 @@ namespace HousingPos
                 }
 
                 var remainingLayout = Flatten(matchingLayout)
-                    .Where(x => !ReferenceEquals(x, parent) &&
-                                !resolved.Any(existing => ReferenceEquals(existing.Item, x)))
+                    .Where(x => !ReferenceEquals(x, parent) && !resolvedItems.Contains(x))
                     .ToList();
                 var candidates = GetObjects(manager)
                     .Where(x => x.FurnitureKey == child.FurnitureKey && !usedPointers.Contains(x.ItemPointer))
@@ -252,6 +252,7 @@ namespace HousingPos
                 }
 
                 resolved.Add((child, match.ItemPointer));
+                resolvedItems.Add(child);
             }
 
             return true;
