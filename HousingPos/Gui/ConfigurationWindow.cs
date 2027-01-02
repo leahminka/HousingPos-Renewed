@@ -1314,10 +1314,15 @@ namespace HousingPos.Gui
             string uniqueId = i.ToString();
             string locationText = GetCloudLocationText(cloudMap);
             string category = GetCloudCategory(cloudMap);
-            string displayLocation = category == null ? locationText :
-                (string.Equals(category, locationText, StringComparison.OrdinalIgnoreCase) ? category : $"{category} — {locationText}");
+            bool hasLocation = !string.IsNullOrWhiteSpace(locationText) &&
+                !string.Equals(locationText.Trim(), "Unknown", StringComparison.OrdinalIgnoreCase);
+            string displayLocation = category == null
+                ? (hasLocation ? locationText : string.Empty)
+                : (!hasLocation || string.Equals(category, locationText, StringComparison.OrdinalIgnoreCase)
+                    ? category
+                    : $"{category} — {locationText}");
             string interiorStyle = GetCloudInteriorStyle(cloudMap);
-            bool isUnknown = category == null;
+            bool isUnknown = category == null && hasLocation;
 
             ImGui.Text($"{cloudMap.Name}"); ImGui.NextColumn();
             // Emphasize the existing location/category indicator itself. Do not
@@ -1470,7 +1475,7 @@ namespace HousingPos.Gui
             ImGui.SameLine(0, 5 * ImGuiHelpers.GlobalScale);
             ImGui.Button("!##CloudInteriorInfo", new Vector2(16f * ImGuiHelpers.GlobalScale, 0));
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip("1686 old uploads predate the interior system. Select All to see them.");
+                ImGui.SetTooltip("1686 old uploads predate the interior system. Select All to see them.\nTo choose old interior, search tags by house location");
 
             var filtered = maps.Where(entry =>
             {
