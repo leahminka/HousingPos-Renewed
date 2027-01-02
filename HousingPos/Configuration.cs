@@ -34,6 +34,8 @@ namespace HousingPos
         public string Uploader = "";
         public int LocationId = 0;
         public string MakePlaceHouseSize = string.Empty;
+        // Interior style is independent of housing size and may be absent on older layouts.
+        public string MakePlaceInteriorStyle = string.Empty;
         public List<HousingItem> UploadItems = new List<HousingItem>();
         public bool Anonymous = true;
         public List<CloudMap> CloudMap = new List<CloudMap>();
