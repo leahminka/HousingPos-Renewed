@@ -38,7 +38,7 @@ jobs:
       - name: Download Dalamud development files
         shell: pwsh
         run: |
-          $dalamudDir = Join-Path $env:APPDATA "XIVLauncher\\addon\\Hooks\\dev"
+          $dalamudDir = Join-Path $env:APPDATA "XIVLauncher/addon/Hooks/dev"
           New-Item -ItemType Directory -Force -Path $dalamudDir | Out-Null
           Invoke-WebRequest -Uri "https://goatcorp.github.io/dalamud-distrib/latest.zip" -OutFile "dalamud.zip"
           Expand-Archive -Path "dalamud.zip" -DestinationPath $dalamudDir -Force
