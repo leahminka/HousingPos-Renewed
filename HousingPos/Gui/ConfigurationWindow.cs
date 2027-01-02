@@ -1128,8 +1128,12 @@ namespace HousingPos.Gui
                 }
             }
 
-            // name, x, y, z, rotation, color, set
-            int columns = 6;
+            // Keep Set All, Interval, and Search fixed above the independently
+            // scrollable furniture rows.
+            if (ImGui.BeginChild("##HousingFurnitureRows", new Vector2(0, 0), false))
+            {
+                // name, x, y, z, rotation, color, set
+                int columns = 6;
             columns += 1;
             if (Config.SingleExport) columns += 1;
             if (Config.Grouping) columns += 1;
@@ -1231,8 +1235,10 @@ namespace HousingPos.Gui
                     }
                 }
 
-                ImGui.Separator();
+                    ImGui.Separator();
+                }
             }
+            ImGui.EndChild();
 
         }
 
