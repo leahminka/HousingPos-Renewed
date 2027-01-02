@@ -263,8 +263,6 @@ namespace HousingPos.Gui
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
                 {
                     Config.HousingItemList[Config.SelectedItemIndex].Z = Config.PlaceZ;
-                    if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
-                        Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
                 else transformSavePending = true;
@@ -282,8 +280,6 @@ namespace HousingPos.Gui
                 if (Config.SelectedItemIndex >= 0 && Config.SelectedItemIndex < Config.HousingItemList.Count)
                 {
                     Config.HousingItemList[Config.SelectedItemIndex].Rotate = Config.PlaceRotate;
-                    if (Config.HousingItemList[Config.SelectedItemIndex].children.Count > 0)
-                        Config.HousingItemList[Config.SelectedItemIndex].ReCalcChildrenPos();
                     ApplySelectedTransform();
                 }
                 else transformSavePending = true;
