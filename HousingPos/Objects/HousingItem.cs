@@ -57,6 +57,9 @@ namespace HousingPos.Objects
 
         public void ReCalcChildrenPos()
         {
+            if (children == null || children.Count == 0)
+                return;
+
             for(int i = 0; i < children.Count; i++)
             {
                 var relative = children[i].relative;
