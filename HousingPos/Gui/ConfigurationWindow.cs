@@ -386,27 +386,7 @@ namespace HousingPos.Gui
                         Plugin.LogError($"Error while exporting items: {e.Message}");
                     }
                 }
-                if (ImGui.MenuItem("Export with metadata"))
-                {
-                    try
-                    {
-                        string str = JsonConvert.SerializeObject(new
-                        {
-                            format = "HousingPosLayout",
-                            version = 1,
-                            houseSize = Config.MakePlaceHouseSize,
-                            interiorStyle = Config.MakePlaceInteriorStyle,
-                            items = Config.HousingItemList
-                        }, Formatting.Indented);
-                        Win32Clipboard.CopyTextToClipboard(str);
-                        Plugin.Log($"Exported HousingPos layout with metadata ({Config.HousingItemList.Count} top-level items) to your clipboard.");
-                    }
-                    catch (Exception e)
-                    {
-                        Plugin.LogError($"Error while exporting layout with metadata: {e.Message}", e.ToString());
-                    }
-                }
-                if (ImGui.MenuItem("Export as File"))
+                if (ImGui.MenuItem("Export as file"))
                 {
                     fileDialogManager.SaveFileDialog(
                         "Export complete HousingPos layout",
@@ -424,35 +404,6 @@ namespace HousingPos.Gui
                             catch (Exception e)
                             {
                                 Plugin.LogError($"Error exporting HousingPos layout: {e.Message}", e.ToString());
-                            }
-                        });
-                }
-                if (ImGui.MenuItem("Export with metadata as File"))
-                {
-                    fileDialogManager.SaveFileDialog(
-                        "Export HousingPos layout with metadata",
-                        ".json",
-                        "HousingPos-Layout-Metadata",
-                        "json",
-                        (ok, filePath) =>
-                        {
-                            if (!ok || string.IsNullOrWhiteSpace(filePath)) return;
-                            try
-                            {
-                                var payload = new
-                                {
-                                    format = "HousingPosLayout",
-                                    version = 1,
-                                    houseSize = Config.MakePlaceHouseSize,
-                                    interiorStyle = Config.MakePlaceInteriorStyle,
-                                    items = Config.HousingItemList
-                                };
-                                File.WriteAllText(filePath, JsonConvert.SerializeObject(payload, Formatting.Indented));
-                                Plugin.Log($"Exported HousingPos layout with metadata ({Config.HousingItemList.Count} top-level items) to: {filePath}");
-                            }
-                            catch (Exception e)
-                            {
-                                Plugin.LogError($"Error exporting HousingPos layout with metadata: {e.Message}", e.ToString());
                             }
                         });
                 }
@@ -1582,6 +1533,11 @@ namespace HousingPos.Gui
             ImGui.NextColumn();
 
             string categoryLabel = string.IsNullOrEmpty(ImportCategory) ? "Size" : ImportCategory;
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.16f, 0.17f, 0.19f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.22f, 0.23f, 0.26f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.26f, 0.28f, 0.32f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.66f, 0.72f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.055f, 0.065f, 0.08f, 1.0f));
             ImGui.SetNextItemWidth(-1);
             if (ImGui.BeginCombo("##CloudCategory", categoryLabel))
             {
@@ -1594,6 +1550,7 @@ namespace HousingPos.Gui
                 }
                 ImGui.EndCombo();
             }
+            ImGui.PopStyleColor(5);
             ImGui.NextColumn();
 
             ImGui.SetNextItemWidth(-1);
@@ -1623,6 +1580,11 @@ namespace HousingPos.Gui
             // Interior design is an independent filter row; it never changes house-size classification.
             ImGui.SetNextItemWidth(190 * ImGuiHelpers.GlobalScale);
             string interiorStyleLabel = string.IsNullOrEmpty(ImportInteriorStyle) ? "Interior: All" : ImportInteriorStyle;
+            ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.16f, 0.17f, 0.19f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.22f, 0.23f, 0.26f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.26f, 0.28f, 0.32f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.66f, 0.72f, 1.0f));
+            ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.055f, 0.065f, 0.08f, 1.0f));
             if (ImGui.BeginCombo("##CloudInteriorStyle", interiorStyleLabel))
             {
                 if (ImGui.Selectable("All", string.IsNullOrEmpty(ImportInteriorStyle)))
@@ -1634,6 +1596,7 @@ namespace HousingPos.Gui
                 }
                 ImGui.EndCombo();
             }
+            ImGui.PopStyleColor(5);
             ImGui.SameLine(0, 5 * ImGuiHelpers.GlobalScale);
             ImGui.Button("!##CloudInteriorInfo", new Vector2(16f * ImGuiHelpers.GlobalScale, 0));
             if (ImGui.IsItemHovered())
@@ -1717,11 +1680,11 @@ namespace HousingPos.Gui
                     string houseTypeLabel = string.IsNullOrWhiteSpace(Config.MakePlaceHouseSize)
                         ? "Select a house type..."
                         : Config.MakePlaceHouseSize;
-            ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.16f, 0.17f, 0.19f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.22f, 0.23f, 0.26f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.26f, 0.28f, 0.32f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.66f, 0.72f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.055f, 0.065f, 0.08f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.16f, 0.17f, 0.19f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.22f, 0.23f, 0.26f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.26f, 0.28f, 0.32f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.66f, 0.72f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.055f, 0.065f, 0.08f, 1.0f));
                     ImGui.SetNextItemWidth(-1);
                     if (ImGui.BeginCombo("##UploadHouseType", houseTypeLabel))
                     {
@@ -1740,11 +1703,11 @@ namespace HousingPos.Gui
                     string interiorStyleLabel = string.IsNullOrWhiteSpace(Config.MakePlaceInteriorStyle)
                         ? "Select an interior style..."
                         : Config.MakePlaceInteriorStyle;
-            ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.16f, 0.17f, 0.19f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.22f, 0.23f, 0.26f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.26f, 0.28f, 0.32f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.66f, 0.72f, 1.0f));
-            ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.055f, 0.065f, 0.08f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.FrameBg, new Vector4(0.16f, 0.17f, 0.19f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.FrameBgHovered, new Vector4(0.22f, 0.23f, 0.26f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.FrameBgActive, new Vector4(0.26f, 0.28f, 0.32f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(0.62f, 0.66f, 0.72f, 1.0f));
+                    ImGui.PushStyleColor(ImGuiCol.PopupBg, new Vector4(0.055f, 0.065f, 0.08f, 1.0f));
                     ImGui.SetNextItemWidth(-1);
                     if (ImGui.BeginCombo("##UploadInteriorStyle", interiorStyleLabel))
                     {
