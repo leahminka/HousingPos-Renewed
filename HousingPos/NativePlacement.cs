@@ -264,32 +264,45 @@ namespace HousingPos
             out string error)
         {
             error = null;
-            foreach (var child in children)
+            var previousFlags = CapturePlacementFlags();
+            var restoreFlags = HasPlaceAnywhereFlags;
+            try
             {
-                var liveMatches = GetObjects(manager)
-                    .Where(x => x.ItemPointer == child.Pointer && x.FurnitureKey == child.Item.FurnitureKey)
-                    .ToList();
-                if (liveMatches.Count != 1)
+                // Keep the group's relative placement consistent with Set, including
+                // wall-mounted and table-top members that need the placement overrides.
+                SetPlaceAnywhere(true);
+                foreach (var child in children)
                 {
-                    error = $"Grouped item '{child.Item.Name}' is no longer available in the current house.";
-                    return false;
+                    var liveMatches = GetObjects(manager)
+                        .Where(x => x.ItemPointer == child.Pointer && x.FurnitureKey == child.Item.FurnitureKey)
+                        .ToList();
+                    if (liveMatches.Count != 1)
+                    {
+                        error = $"Grouped item '{child.Item.Name}' is no longer available in the current house.";
+                        return false;
+                    }
+
+                    try
+                    {
+                        // Use the game's real selection and placement operation. Updating
+                        // the native transform fields alone does not reliably commit the
+                        // furniture movement to the housing placement system.
+                        PlaceObject(structure, child.Pointer, child.Item, true);
+                    }
+                    catch (Exception ex)
+                    {
+                        error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
+                        return false;
+                    }
                 }
 
-                try
-                {
-                    // Use the game's real selection and placement operation. Updating
-                    // the native transform fields alone does not reliably commit the
-                    // furniture movement to the housing placement system.
-                    PlaceObject(structure, child.Pointer, child.Item, true);
-                }
-                catch (Exception ex)
-                {
-                    error = $"Could not place grouped item '{child.Item.Name}': {ex.Message}";
-                    return false;
-                }
+                return true;
             }
-
-            return true;
+            finally
+            {
+                if (restoreFlags)
+                    RestorePlacementFlags(previousFlags);
+            }
         }
 
         private void SynchronizeGroupedChildrenAfterPlacement(IntPtr placedItemPointer)
