@@ -1,10 +1,15 @@
 {
   "Author": "leahminka",
   "Name": "HousingPos Renewed",
-  "Description": "Save, load, share, and preview FFXIV housing furniture layouts.",
+  "Description": "A xivlauncher plugin to save/load positions of the housing furnitures.",
   "InternalName": "HousingPos",
   "ApplicableVersion": "any",
   "RepoUrl": "https://github.com/leahminka/HousingPos-Renewed",
-  "Tags": ["housing", "furniture", "layout", "preview"],
+  "Tags": [
+    "housing",
+    "furniture",
+    "layout",
+    "preview"
+  ],
   "Punchline": "Save, share, and preview housing layouts."
 }
