@@ -1066,7 +1066,7 @@ namespace HousingPos.Gui
             var visibleFurniture = Config.HousingItemList
                 .Select((item, index) => new { Item = item, Index = index })
                 .Where(entry => string.IsNullOrWhiteSpace(furnitureQuery)
-                    || NameMatches(entry.Item, furnitureQuery))
+                    || (entry.Item.Name ?? string.Empty).IndexOf(furnitureQuery, StringComparison.OrdinalIgnoreCase) >= 0)
                 .ToList();
 
             foreach (var entry in visibleFurniture)
